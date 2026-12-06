@@ -29,7 +29,10 @@ been researched. Ask the user with a prompt card before building anything.
 - **A. Settings page in the crew screen** (an admin-only button on `MyModScreen`):
   - widgets: steppers, toggles, pick lists filled from loaded definitions;
   - no dependency, and the page model goes in `Core` with harness checks;
-  - no text boxes, and admins must stand at a crew block to open it.
+  - admins must stand at a crew block to open it. Text boxes are possible: the ModAPI's `IMyInput.TextInput` gives
+    the typed characters (found 2026-12-06).
+- Framework candidates found 2026-12-06 (Rich HUD Master, Text HUD API, TouchScreenAPI): see the "Mods that act as
+  tools or APIs" table in `~/Projects/SE-Tools-Catalog.md`.
 - **B. Admin-only terminal controls** on medical rooms and survival kits:
   - native widgets with typing, and the least code;
   - but world settings appear as if they belonged to one block, and add clutter to every crew block's terminal.

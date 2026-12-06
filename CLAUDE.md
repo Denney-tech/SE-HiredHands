@@ -83,7 +83,7 @@ Follow the global rule on running games first.
   done 2026-11-28: the Miner role and crew field jobs (DESIGN.md "Field jobs"). Phase 11 done 2026-11-28: survival
   like players (DESIGN.md "Survival"). Phase 12 done 2026-12-03: the Chef (DESIGN.md "Chef"). Phase 13 done 2026-12-05: the Farmer, with
   hunting and gathering on away teams (DESIGN.md "Farmer"). Phase 14 Broker done 2026-12-06: away teams and home duties
-  (DESIGN.md "Broker"). Next: release prep and the user's in-game test pass (TESTING.md), then Phase 15 Wages (the plan); later, researched first: carrier fighters (the plan).
+  (DESIGN.md "Broker"). Next: release prep, the user's in-game test pass (TESTING.md), controls on Rich HUD Framework, then Phase 15 Wages (the plan); later, researched first: carrier fighters (the plan).
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario
   its own faction tag: one world holds the whole run, and a reused tag silently fails `CreateFaction`.

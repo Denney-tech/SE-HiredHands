@@ -3,7 +3,7 @@
   Mirror the mod into the local Space Engineers Mods folder for testing.
 
 .DESCRIPTION
-  Copies Data\, Models\, Textures\, metadata.mod and thumb.jpg into
+  Copies Data\, Models\, Textures\, metadata.mod and thumb.png or thumb.jpg into
   %APPDATA%\SpaceEngineers\Mods\<ModName>\ , deleting files there that no longer
   exist in the repo. Repo-only files (.git, README, tools, plan, etc.) are never
   copied.
@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 $here = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $here '..\..')).Path }
 
-$include = @('Data', 'Models', 'Textures', 'metadata.mod', 'thumb.jpg') 
+$include = @('Data', 'Models', 'Textures', 'metadata.mod', 'thumb.png', 'thumb.jpg')
 $dest = Join-Path $ModsRoot $ModName
 
 Write-Host "Repo : $RepoRoot"

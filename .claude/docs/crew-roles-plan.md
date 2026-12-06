@@ -792,6 +792,19 @@ silently does nothing. So every assignment is recorded instead.
         the plugin version in both places (`Version.Build.props` and the `Plugin.cs` attributes), and the PluginHub
         and MagnetarHub listings, which build from a public GitHub repo.
       - **An in-game test pass** from TESTING.md.
+      - **Controls instead of chat commands** (after the two above; chat stays as a fallback):
+        - **Talk to crew:** aim at a crew member and press F to open its screen or a quick menu. A living character
+          has no use action in vanilla (`MyCharacter` as `IMyUseObject`: only dead bodies), so nothing clashes.
+        - **Command wheel:** hold one key for a wheel of squad orders in place of the Ctrl+Alt keys.
+        - **Deal prompts:** Y or N on screen while a deal waits, and a list of open deals in the crew screen.
+        - **Lists in the crew screen:** searchable item lists with stock steppers for wish and sell lists, and the
+          broker's authority and cap. Typed text comes from `IMyInput.TextInput`.
+        - **Built on Rich HUD Framework** (user, 2026-12-06): DarkHelmet's (GitHub ZachHembree) Rich HUD Master,
+          Workshop 1965654081, becomes a required dependency. Before building, check its recent comments against the
+          Workshop rule, and read the client API and its licence. Without it loaded, the mod falls back to chat and
+          the existing crew screen.
+        - Block toolbar actions: skipped (user). Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
+          Steam inventory item).
 
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each
 starts):

@@ -1,13 +1,17 @@
 # Hired Hands
 
 This mod lets players hire NPC crew at economy stations. Hired crew become real members of the player's faction and
-work as a player would, on foot with their own tools, in six roles:
+work as a player would, on foot with their own tools, in ten roles:
 - **Security** guards a grid.
 - **Mercenaries** fight in your squad.
 - **Engineers** repair, fetch parts and queue them.
 - **Medics** treat the hurt.
 - **Quartermasters** carry ammo and fuel.
 - **Pilots** fly ships and drive rovers.
+- **Miners** dig ore with hand drills.
+- **Chefs** cook meals for the crew.
+- **Farmers** tend farm plots, and hunt and gather on away teams.
+- **Brokers** trade at stations and order supplies for the base.
 
 Crew keep a daily routine, can go out with you as a squad or an escort, and talk on the radio.
 
