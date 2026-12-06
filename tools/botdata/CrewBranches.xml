@@ -1,0 +1,2519 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CrewBranches xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!--
+  The crew's own branches of the HHCrew tree (tools/botdata/Build-BotData.py builds Data/AIBehavior_HiredHands.sbc).
+  "Pre" branches come before the vanilla CombatBehavior branches (turret cover, engage, alerts, aggro, grid watch),
+  "Post" branches replace its Idle branch. Control nodes are not memorable, so every tick re-checks from the top.
+  A pilot keeps the helm it flies from (a flight order, an escort vehicle, or any helm in a squad), and walks to its
+  helm post when it has a flight order or an escort vehicle to crew (Phase 8). Every walk is HH_GotoUntilArrival: the
+  game's GotoUntilArrival, except on a moving grid near a planet, where the game has no path and the bot walks over the
+  deck's cells instead (Phase 8).
+  Sleep: get out of any other seat, then stay in, or walk to and sit in, the bed. Duty: walk to the post, report
+  "at-post", emote at it (a pilot sits at its helm). Before standby: walk surplus to a store. Needs (Phase 11):
+  a refill block or seat, a shelter or the stores when a need is low (the plugin's watch eats and uses kits on the spot),
+  a bed or cryopod when starving; in a fight the same walk comes before combat (falling back, firing back). A Medic on Duty treats injured faction members with its own
+  medkits, itself first. An Engineer on Duty repairs its grid with its hand welder (parts it carries, else from a
+  store, else queued at an assembler, else reports out-of-parts). A Quartermaster on Duty stocks weapons, people,
+  reactors and generators the same way. A Chef on Duty (Phase 12) hands meals to people in need when no quartermaster is
+  on duty, and keeps the meal stock: queues meals at its Food Processor post, else cooks a run of ingredients from
+  the stores at a kitchen block and stores the meals. A Farmer on Duty (Phase 13) stores its harvest, tends its plots
+  (harvest, clear, plant with seeds it fetches) and empties algae farms; an Agronomist queues seeds. Meal: a mess seat by a kitchen, else the kitchen, and eat. Lounge: a lounge
+  seat, else any free seat, else the post. Sleep without a bed: lie down at the post. Idle bots greet and emote.
+  Field jobs (Phase 10), after combat and needs: haul, pick up, then mine (miners, and a posted miner on
+  Duty), salvage (engineers), hunt and gather (farmers on Forage) or scout (everyone on Explore; farmers gather on the
+  way); with nothing left, stay by the work.
+  In a squad: Attack (Security and Mercenaries) and Hold come before the role jobs, which an away team does near
+  its leader; Follow comes after them. An escort (Phase 7b) boards, attacks and holds as a squad does, then rushes
+  the VIP's threat (perimeter), keeps beside the VIP (close guard) or walks the perimeter ring. Otherwise an Engineer reports "role-engineer", and a bot without an
+  assignment reports "no-assignment".
+-->
+  <Pre>
+    <!-- A pilot at a helm it keeps (flying, crewing an escort vehicle, or any helm in a squad) stays seated, even in a fight (Phase 8) -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_KeepsHelm</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>StaySeated</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- A pilot with a flight order or an escort vehicle to crew: walk to the helm and sit in it -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_NeedsHelm</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetPost</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_GotoUntilArrival</ActionName>
+          <Parameters>
+            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>SitInSeat</ActionName>
+          <Parameters>
+            <Parameter xsi:type="IntType" IntValue="0" />
+          </Parameters>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- A pilot seated at its helm on Duty stays there, even in a fight -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Pilot" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>IsSitting</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>StaySeated</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- In a squad or an escort: get up when the leader (or VIP) does; Regroup (no fighting), board with a seated leader -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_InGroup</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_LeaveSeatWithLeader</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsSquadOrder</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Regroup" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetFormation</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Report</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="StringType" StringValue="regrouped" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>Idle</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_LeaderSeated</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsSitting</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>StaySeated</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetBoardSeat</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>SitInSeat</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="IntType" IntValue="0" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetLeaderSeat</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>Idle</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Falling back (user, 2026-12-03): in a fight, a need low past its threshold (all but hydrogen) sends the bot to the
+         Needs branch's care ahead of the vanilla combat branches, firing back as it goes (HH_CareGoto); a squad member
+         stays within 150 m. Out of a fight HH_InFight fails, so the combat branches can still pick up a new enemy. -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_InFight</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_SeeToNeeds</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_LeaveSeatUnlessCare</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_CareSeat</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsSitting</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareSeated</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetCare</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareGoto</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>SitInSeat</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="IntType" IntValue="0" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetCare</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Care</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareGoto</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Care</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+  </Pre>
+  <Post>
+    <!-- Before standby: walk surplus to a store -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_DepositDue</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetDeposit</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_AtStore</ActionName>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_AtStore</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Deposit</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Needs (Phase 11): a walk to a refill block or a seat on a powered grid, a shelter (an airtight room or a pressurized
+         cockpit), the stores, or a bed or cryopod when starving with nothing to eat; the watch eats and uses kits on the
+         spot. A squad member goes alone only at critical. HH_CareGoto fires back while it walks. -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_SeeToNeeds</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_LeaveSeatUnlessCare</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_CareSeat</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsSitting</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareSeated</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetCare</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareGoto</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>SitInSeat</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="IntType" IntValue="0" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetCare</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Care</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_CareGoto</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Care</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Field jobs (Phase 10): a squad's Mine, Salvage, Explore and Forage, and a posted miner on Duty; after combat and injuries.
+         Only a bot with a field job gets up from its seat here. -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsFieldJob</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Any" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Pack full: haul to the vehicle's cargo (a posted miner: its grid), else the nearest faction cargo in the area -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HaulDue</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetHaul</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Haul</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="0.6" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Haul</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Loose items: its own drops, a quartermaster anything in the area -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickLoose</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_PickUp</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetLoose</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_PickUp</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Forage (Phase 13): a farmer hunts the wildlife in its area, loots the kills and picks the wild bushes -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsFieldJob</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Forage" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickForage</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Area" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_HuntTarget</ActionName>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>SelectWeapon</ActionName>
+                        <Parameters>
+                          <Parameter xsi:type="BoolType" BoolValue="true" />
+                        </Parameters>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>EnsureAmmo</ActionName>
+                        <Parameters>
+                          <Parameter xsi:type="IntType" IntValue="2" />
+                        </Parameters>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                        <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                          <BTNodes>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                            <ActionName>IsTargetSeenRecently</ActionName>
+                            <Parameters>
+                              <Parameter xsi:type="FloatType" FloatValue="2" />
+                              <Parameter xsi:type="FloatType" FloatValue="200" />
+                            </Parameters>
+                          </BTNode>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                            <ActionName>IsTargetInFireRange</ActionName>
+                          </BTNode>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                            <ActionName>ShootTarget</ActionName>
+                            <Parameters>
+                              <Parameter xsi:type="FloatType" FloatValue="3" />
+                            </Parameters>
+                          </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                          <BTNodes>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                            <ActionName>IsChaseDue</ActionName>
+                            <Parameters>
+                              <Parameter xsi:type="FloatType" FloatValue="5" />
+                            </Parameters>
+                          </BTNode>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                            <BTNodes>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>ChaseTarget</ActionName>
+                              </BTNode>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>DeferChase</ActionName>
+                              </BTNode>
+                            </BTNodes>
+                          </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="5" />
+                          </Parameters>
+                        </BTNode>
+                        </BTNodes>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_TargetForage</ActionName>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                        <BTNodes>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                            <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_InForageReach</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_Forage</ActionName>
+                            </BTNode>
+                            </BTNodes>
+                          </BTNode>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                            <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_GotoUntilArrival</ActionName>
+                              <Parameters>
+                                <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                              </Parameters>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_InForageReach</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_Forage</ActionName>
+                            </BTNode>
+                            </BTNodes>
+                          </BTNode>
+                          <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                            <ActionName>HH_AwaitWalk</ActionName>
+                          </BTNode>
+                        </BTNodes>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Mine: the ore within 20 m, down a ramp of at most 35 degrees; with none near, prospect a ring of the area -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsFieldJob</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Mine" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickDig</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetDig</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtDig</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Dig</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtDig</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Dig</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_SkipProspect</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Salvage: grind the wreck block by block with its own grinder -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsFieldJob</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Salvage" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickGrind</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetGrindSpot</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_InGrindReach</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_InGrindReach</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Grind</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Explore: a farmer loots kills and picks the wild bushes within 20 m as it goes -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsFieldJob</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Scout" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickForage</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Near" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetForage</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_InForageReach</ActionName>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_Forage</ActionName>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_GotoUntilArrival</ActionName>
+                        <Parameters>
+                          <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                        </Parameters>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_InForageReach</ActionName>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_Forage</ActionName>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Explore: walk the ring round the point (the watch reports what it sees) -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsFieldJob</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Scout" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetScout</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtScoutPoint</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="3" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtScoutPoint</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AwaitWalk</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_NextScoutPoint</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- In a squad or an escort, nothing to fight: Attack the ordered target (Security and Mercenaries), Hold within 10 m of the point;
+         a member following does its role's work near the leader first (below) -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_InGroup</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsSquadOrder</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Attack" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetOrdered</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>SelectWeapon</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="BoolType" BoolValue="true" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>EnsureAmmo</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="IntType" IntValue="2" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsTargetSeenRecently</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                            <Parameter xsi:type="FloatType" FloatValue="200" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsTargetInFireRange</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>ShootTarget</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="3" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsChaseDue</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>ChaseTarget</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>DeferChase</ActionName>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_GotoUntilArrival</ActionName>
+                      <Parameters>
+                        <Parameter xsi:type="FloatType" FloatValue="5" />
+                      </Parameters>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsSquadOrder</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Hold" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_BeyondHold</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="10" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetHold</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetHold</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>Idle</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- An escort, nothing in sight: the perimeter patrol rushes the VIP's threat; else the close guard keeps beside
+         the VIP, the perimeter walks its ring, and a member not split yet goes to the VIP -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_InEscort</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsPatrol</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Perimeter" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetThreat</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>SelectWeapon</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="BoolType" BoolValue="true" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>EnsureAmmo</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="IntType" IntValue="2" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsTargetSeenRecently</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                            <Parameter xsi:type="FloatType" FloatValue="200" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsTargetInFireRange</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>ShootTarget</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="3" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>IsChaseDue</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>ChaseTarget</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>DeferChase</ActionName>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_GotoUntilArrival</ActionName>
+                      <Parameters>
+                        <Parameter xsi:type="FloatType" FloatValue="5" />
+                      </Parameters>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsPatrol</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Close" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetCloseGuard</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>Idle</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsPatrol</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Perimeter" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetPerimeter</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>Idle</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_IsPatrol</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="None" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetCloseGuard</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="2" />
+                          </Parameters>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>Idle</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Sleep -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Sleep" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Bed" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>IsSitting</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>StaySeated</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetBed</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="bed-targeted" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="2" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="at-bed" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>SitInSeat</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="IntType" IntValue="0" />
+                  </Parameters>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_NoBed</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetPost</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="lying-down" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_LieDown</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Engineer on Duty: repair the nearest damaged block on the grid (in a squad, the leader's, near the leader), else fall through to the post -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Engineer" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_PickRepair</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Weld with what it carries -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HasParts</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetWeldSpot</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_InWeldReach</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_StepIntoReach</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_InWeldReach</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Weld</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Fetch the parts from a store -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetPartsSource</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TakeParts</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Queue them at an assembler -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetAssembler</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_QueueParts</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Nothing to work with: report, then go to the post -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_OutOfParts</ActionName>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Medic on Duty: treat injured faction members near the grid (in a squad, the squad and its leader first), itself first, else fall through -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Medic" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_PickPatient</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Treat with its own medkit -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HasMedkit</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetPatient</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtPatient</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtPatient</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Treat</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Fetch medkits from a store -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetMedkitSource</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TakeMedkits</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_OutOfMedkits</ActionName>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Quartermaster on Duty, when no medic is free (RoleDuties.Takes): treat the injured with its own medkits, one at a time, without fetching more; else fall through -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Quartermaster" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_PickPatientIfNoMedic</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetPatient</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_AtPatient</ActionName>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_AtPatient</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Treat</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Quartermaster on Duty: stock weapons, people, reactors and generators, else fall through to the post -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Quartermaster" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_PickSupply</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Deliver what it carries -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HasSupply</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetSupplied</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtSupplied</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtSupplied</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Supply</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Fetch from a store -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetSupplySource</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TakeSupply</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Queue at an assembler -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetSupplyAssembler</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_QueueSupply</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_OutOfSupply</ActionName>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Chef on Duty (Phase 12): hand out meals to people in need when no quartermaster is on duty; store what it
+         cooked; else, with the meal stock short, queue the meals at its Food Processor post, or fetch a run's
+         ingredients and cook them at the nearest kitchen block; else fall through -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Chef" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Hand out meals to people in need when no quartermaster is on duty here (the quartermaster's jobs, meals only) -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickSupply</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <!-- Deliver what it carries -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_HasSupply</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetSupplied</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtSupplied</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_GotoUntilArrival</ActionName>
+                                  <Parameters>
+                                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                  </Parameters>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_AtSupplied</ActionName>
+                                </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Supply</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <!-- Fetch from a store -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetSupplySource</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtStore</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_GotoUntilArrival</ActionName>
+                                  <Parameters>
+                                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                  </Parameters>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_AtStore</ActionName>
+                                </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TakeSupply</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Store the meals it cooked -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HasCooked</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetMealStore</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_GotoUntilArrival</ActionName>
+                          <Parameters>
+                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                          </Parameters>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_AtStore</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_StoreMeals</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Cook: the stock is short and there is something to cook -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickMeal</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <!-- At a working Food Processor post: queue the meals there -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetProcessor</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtStore</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_GotoUntilArrival</ActionName>
+                                  <Parameters>
+                                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                  </Parameters>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_AtStore</ActionName>
+                                </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_QueueMeals</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <!-- Otherwise the chef is the processor: ingredients in hand, then a kitchen block -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_HasIngredients</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_TargetIngredients</ActionName>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                                  <BTNodes>
+                                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                      <ActionName>HH_AtStore</ActionName>
+                                    </BTNode>
+                                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                                      <BTNodes>
+                                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                          <ActionName>HH_GotoUntilArrival</ActionName>
+                                          <Parameters>
+                                            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                          </Parameters>
+                                        </BTNode>
+                                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                          <ActionName>HH_AtStore</ActionName>
+                                        </BTNode>
+                                      </BTNodes>
+                                    </BTNode>
+                                  </BTNodes>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_TakeIngredients</ActionName>
+                                </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetCookKitchen</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtKitchen</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_GotoUntilArrival</ActionName>
+                                  <Parameters>
+                                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                  </Parameters>
+                                </BTNode>
+                                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                  <ActionName>HH_AtKitchen</ActionName>
+                                </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Cook</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_NoCooking</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Farmer on Duty (Phase 13): store the harvest; else tend its plots (harvest with its bonus, clear dead plants, plant
+         the picked crop, fetching seeds) and empty algae farms; else an Agronomist queues seeds; else fall through -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Farmer" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <!-- Store the harvest: the pack is full, or nothing is left to tend -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_HasHarvest</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetHarvestStore</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_GotoUntilArrival</ActionName>
+                        <Parameters>
+                          <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                        </Parameters>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_AtStore</ActionName>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_StoreHarvest</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- Tend: a grown or dead plant, a half-full algae farm, an empty plot with seeds to hand -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_PickPlot</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <!-- Seeds for the plot it is to plant: fetch them from a store -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_NeedsSeeds</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetSeedSource</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtStore</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>HH_GotoUntilArrival</ActionName>
+                                <Parameters>
+                                  <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                </Parameters>
+                              </BTNode>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>HH_AtStore</ActionName>
+                              </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TakeSeeds</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                    <!-- Harvest, clear, plant or empty the block -->
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_TargetPlot</ActionName>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                          <BTNodes>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                              <ActionName>HH_AtStore</ActionName>
+                            </BTNode>
+                            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                              <BTNodes>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>HH_GotoUntilArrival</ActionName>
+                                <Parameters>
+                                  <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                                </Parameters>
+                              </BTNode>
+                              <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                                <ActionName>HH_AtStore</ActionName>
+                              </BTNode>
+                              </BTNodes>
+                            </BTNode>
+                          </BTNodes>
+                        </BTNode>
+                        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                          <ActionName>HH_Tend</ActionName>
+                        </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <!-- An Agronomist with empty plots and no seeds: queue seeds from produce at a Food Processor -->
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetSeedProcessor</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_AtStore</ActionName>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+                      <BTNodes>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_GotoUntilArrival</ActionName>
+                        <Parameters>
+                          <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                        </Parameters>
+                      </BTNode>
+                      <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                        <ActionName>HH_AtStore</ActionName>
+                      </BTNode>
+                      </BTNodes>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_QueueSeeds</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- In a squad on a field order with nothing (left) to do, a medic between patients: stay within 30 m of the work -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_OnFieldOrder</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_BeyondHold</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="30" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetHold</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="2" />
+                  </Parameters>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>Idle</ActionName>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- In a squad, following, with no role work near the leader: Follow in the wedge -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_InSquad</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsSquadOrder</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Follow" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetFormation</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>Idle</ActionName>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Meal: a mess seat near a kitchen, else standing at the kitchen; eat -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Meal" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>IsSitting</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="meal-seated" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Eat</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetMessSeat</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="2" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>SitInSeat</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="IntType" IntValue="0" />
+                  </Parameters>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetKitchen</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="meal-standing" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Eat</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Lounge: a lounge seat, else any free seat, else the post; greet and emote -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Lounge" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>IsSitting</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="lounging" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_Socialise</ActionName>
+                      <Parameters>
+                        <Parameter xsi:type="FloatType" FloatValue="5" />
+                        <Parameter xsi:type="FloatType" FloatValue="10" />
+                      </Parameters>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>StaySeated</ActionName>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetLoungeSeat</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="2" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>SitInSeat</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="IntType" IntValue="0" />
+                  </Parameters>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_StandUpUnless</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="Post" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TargetPost</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_Report</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="StringType" StringValue="lounging-at-post" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+                  <BTNodes>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>HH_Socialise</ActionName>
+                      <Parameters>
+                        <Parameter xsi:type="FloatType" FloatValue="5" />
+                        <Parameter xsi:type="FloatType" FloatValue="10" />
+                      </Parameters>
+                    </BTNode>
+                    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                      <ActionName>PlayEmoteAtBlock</ActionName>
+                      <Parameters>
+                        <Parameter xsi:type="IntType" IntValue="3000" />
+                      </Parameters>
+                    </BTNode>
+                  </BTNodes>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- A pilot on Duty: walk to the helm and sit in it -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Pilot" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetPost</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_GotoUntilArrival</ActionName>
+          <Parameters>
+            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Report</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="at-post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>SitInSeat</ActionName>
+          <Parameters>
+            <Parameter xsi:type="IntType" IntValue="0" />
+          </Parameters>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- On Duty with nothing else to do: top up the personal kit from a store of its grid (Phase 11) -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetKitSource</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_LeaveSeatUnlessCare</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_AtStore</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TakeKit</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+              <BTNodes>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_GotoUntilArrival</ActionName>
+                  <Parameters>
+                    <Parameter xsi:type="FloatType" FloatValue="1.5" />
+                  </Parameters>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_AtStore</ActionName>
+                </BTNode>
+                <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+                  <ActionName>HH_TakeKit</ActionName>
+                </BTNode>
+              </BTNodes>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- Duty -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsActivity</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Duty" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_StandUpUnless</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_TargetPost</ActionName>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_GotoUntilArrival</ActionName>
+          <Parameters>
+            <Parameter xsi:type="FloatType" FloatValue="1.5" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Report</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="at-post" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSelectorNode">
+          <BTNodes>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>HH_Socialise</ActionName>
+              <Parameters>
+                <Parameter xsi:type="FloatType" FloatValue="5" />
+                <Parameter xsi:type="FloatType" FloatValue="10" />
+              </Parameters>
+            </BTNode>
+            <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+              <ActionName>PlayEmoteAtBlock</ActionName>
+              <Parameters>
+                <Parameter xsi:type="IntType" IntValue="3000" />
+              </Parameters>
+            </BTNode>
+          </BTNodes>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- An Engineer without a post -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_IsRole</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="Engineer" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Report</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="role-engineer" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>Idle</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+    <!-- No assignment -->
+    <BTNode xsi:type="MyObjectBuilder_BehaviorTreeSequenceNode">
+      <BTNodes>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>HH_Report</ActionName>
+          <Parameters>
+            <Parameter xsi:type="StringType" StringValue="no-assignment" />
+          </Parameters>
+        </BTNode>
+        <BTNode xsi:type="MyObjectBuilder_BehaviorTreeActionNode">
+          <ActionName>Idle</ActionName>
+        </BTNode>
+      </BTNodes>
+    </BTNode>
+  </Post>
+</CrewBranches>

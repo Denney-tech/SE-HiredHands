@@ -1,0 +1,159 @@
+using System.Collections.Generic;
+using System.Linq;
+using HiredHands.Core;
+using Sandbox.ModAPI;
+using VRage.Game.ModAPI;
+using VRage.ModAPI;
+
+namespace HiredHands.Game.Server
+{
+	/// <summary>Brokers (Phase 14): their authority and lists, set by chat or the crew screen, the ordering of the chefs,
+	/// quartermasters and top farmers who order for their base, and the answers to the deals they propose.</summary>
+	public partial class ServerCore
+	{
+		private const string BrokerHelp = "Try /hh broker buying auto, /hh broker contracts ask, /hh broker cap 20000 or /hh broker off. "
+			+ "Categories: buying, selling, deliveries, acquisitions, ship hauling, combat, escort, find, repair, salvage; levels: off, ask, auto.";
+
+		/// <summary>How long a proposed deal waits for an answer, in ticks (the plugin's 2 minutes).</summary>
+		private const int DealAnswerTicks = 120 * 60;
+
+		/// <summary>The deals crew have proposed and nobody has answered yet: when, by the crew member's identity.</summary>
+		private readonly Dictionary<long, int> m_openDeals = new Dictionary<long, int>();
+
+		/// <summary><c>/hh broker</c>, <c>/hh want</c>, <c>/hh sell</c>: for the crew member named (the crew screen),
+		/// else every broker in the sender's squad, else the brokers posted on the grid the sender aims at.</summary>
+		private void HandleBroker(ulong sender, IMyFaction faction, bool mayManage, CrewRecord named, long identity, Request q)
+		{
+			var brokers = !string.IsNullOrEmpty(q.CrewId) ? new List<CrewRecord> { named }
+				: SquadOf(faction.FactionId, identity).Where(b => b.Role == CrewRole.Broker).ToList();
+			if (brokers.Count == 0 && string.IsNullOrEmpty(q.CrewId))
+			{
+				var grid = AimedGrid(q.BlockId);
+				if (grid != null)
+				{
+					var grids = new List<IMyCubeGrid>();
+					MyAPIGateway.GridGroups.GetGroup(grid, GridLinkTypeEnum.Mechanical, grids);
+					var ids = new HashSet<long>(grids.Select(g => g.EntityId));
+					ids.Add(grid.EntityId);
+					brokers = Brokerage.PostedBrokers(m_roster.All, faction.FactionId, ids);
+				}
+			}
+
+			if (brokers.Count == 0)
+			{
+				Reply(sender, "No broker is in your squad or posted where you aim. Take one into your squad from the crew screen (Crew button on any of your blocks), or aim at its post's grid.");
+				return;
+			}
+
+			var known = ItemNames.Known();
+			var replies = new List<string>();
+			foreach (var b in brokers)
+			{
+				string p = b.Role == CrewRole.Broker ? Rules.BrokerProblem(b, faction.FactionId, mayManage)
+					: Rules.OrderProblem(b, faction.FactionId, mayManage, Procurement.Orders(b.Role, m_settings.Tier(b.Role, b.Tier).Plans));
+				replies.Add(p ?? b.Name + ": " + ApplyBroker(b, q.Name, known));
+			}
+
+			Reply(sender, string.Join(" ", replies));
+		}
+
+		/// <summary>Changes the crew member's authority or a broker's list as the words say; the reply either way. Crew
+		/// who order without being brokers have only the authority.</summary>
+		private string ApplyBroker(CrewRecord b, string words, IList<KeyValuePair<string, string>> known)
+		{
+			string rest;
+			string reply;
+			if (ChatCommands.TryParseWord(words, ChatCommands.Broker, out rest))
+			{
+				var a = BrokerAuthority.Parse(b.Authority);
+				reply = Brokerage.Apply(a, rest);
+				if (reply == null)
+					return BrokerHelp;
+				b.Authority = a.Encode();
+			}
+			else if (b.Role != CrewRole.Broker)
+			{
+				return "Only brokers keep wish and sell lists.";
+			}
+			else if (ChatCommands.TryParseWord(words, ChatCommands.Want, out rest))
+			{
+				var wants = TradeLists.ParseWants(b.Wants);
+				reply = Brokerage.ApplyWants(wants, rest, known);
+				b.Wants = TradeLists.EncodeWants(wants);
+			}
+			else if (ChatCommands.TryParseWord(words, ChatCommands.Sell, out rest))
+			{
+				var sells = TradeLists.ParseSells(b.Sells);
+				reply = Brokerage.ApplySells(sells, rest, known);
+				b.Sells = TradeLists.EncodeSells(sells);
+			}
+			else
+			{
+				return BrokerHelp;
+			}
+
+			Publish(b);
+			return reply;
+		}
+
+		/// <summary>
+		/// <c>/hh deal yes|no</c>: passed to the plugin for every broker in the sender's squad; the one with a deal waiting
+		/// acts on it and says so. With no broker in the squad, a faction manager answers the oldest deal a crew member
+		/// at a base proposed (user, 2026-12-06: any faction manager).
+		/// </summary>
+		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes)
+		{
+			if (!m_plugin.Handshake.Ready)
+			{
+				Reply(sender, "Brokers need the Hired Hands server plugin, which this server doesn't run.");
+				return;
+			}
+
+			var brokers = SquadOf(faction.FactionId, identity).Where(b => b.Role == CrewRole.Broker && b.IdentityId != 0).ToList();
+			if (brokers.Count > 0)
+			{
+				foreach (var b in brokers)
+					m_plugin.AnswerDeal(b.IdentityId, yes);
+				return;
+			}
+
+			CrewRecord oldest = null;
+			int since = int.MaxValue;
+			foreach (var r in m_roster.ForFaction(faction.FactionId))
+			{
+				int at;
+				if (r.IdentityId != 0 && !r.InGroup && m_openDeals.TryGetValue(r.IdentityId, out at) && m_tick - at <= DealAnswerTicks && at < since)
+				{
+					oldest = r;
+					since = at;
+				}
+			}
+
+			if (oldest == null)
+			{
+				Reply(sender, "No broker is in your squad, and nobody at your bases is waiting for an answer.");
+				return;
+			}
+
+			if (!mayManage)
+			{
+				Reply(sender, "Only your faction's leaders answer for the crew at your bases.");
+				return;
+			}
+
+			m_openDeals.Remove(oldest.IdentityId);
+			m_plugin.AnswerDeal(oldest.IdentityId, yes);
+			Reply(sender, "Passed your " + (yes ? "yes" : "no") + " to " + oldest.Name + ".");
+		}
+
+		/// <summary>Keeps track of the deals crew propose, for answers from a base (<see cref="HandleDealAnswer"/>).</summary>
+		private void NoteDeal(PluginMessage e)
+		{
+			if (e.EventName == Brokerage.ProposeEvent)
+				m_openDeals[e.IdentityId] = m_tick;
+			else if (e.EventName == Brokerage.DeclinedEvent || e.EventName == Brokerage.BoughtEvent || e.EventName == Brokerage.SoldEvent
+				|| e.EventName == Brokerage.ArrangedEvent || e.EventName == Brokerage.ContractTakenEvent || e.EventName == Procurement.OrderedEvent)
+				m_openDeals.Remove(e.IdentityId);
+		}
+	}
+}

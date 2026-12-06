@@ -1,0 +1,142 @@
+using System.Collections.Generic;
+
+namespace HiredHands.Core
+{
+	/// <summary>
+	/// Which carried item to use (Phase 11, user 2026-11-28): read from each item's effects, never from a list, so
+	/// modded food counts. Don't overeat: the meal that covers the most of what is missing without going over it; an
+	/// item that hurts only when starving with nothing else and health to spare. One effect at a time is the game's
+	/// own rule (it refuses a new item while one works).
+	/// </summary>
+	public static class Consumables
+	{
+		/// <summary>How far a meal may go over what is missing and still count as fitting.</summary>
+		public const double Slack = 0.05;
+
+		/// <summary>A meal bigger than what is missing is eaten only while at least this share of it is used.</summary>
+		public const double MinUse = 0.5;
+
+		/// <summary>
+		/// The meal to eat at <paramref name="food"/>: the biggest that fits the room left; else, unless
+		/// <paramref name="wholeOnly"/> (the routine's meals), the smallest of which half is used. Items that hurt only
+		/// when <paramref name="starving"/>, nothing else is carried, and <paramref name="health"/> stays above
+		/// <paramref name="healthThreshold"/>. Null: nothing to eat.
+		/// </summary>
+		public static ItemEffect Meal(IEnumerable<ItemEffect> items, double food, double health, double healthThreshold, bool starving, bool wholeOnly)
+		{
+			var safe = new List<ItemEffect>();
+			var hurts = new List<ItemEffect>();
+			foreach (var i in items)
+			{
+				if (i == null || !i.IsFood)
+					continue;
+				if (i.Hurts)
+				{
+					if (starving && health + i.Health > healthThreshold)
+						hurts.Add(i);
+				}
+				else
+				{
+					safe.Add(i);
+				}
+			}
+
+			var pick = Fit(safe, food, wholeOnly);
+			if (pick == null && safe.Count == 0)
+				pick = Fit(hurts, food, wholeOnly);
+			return pick;
+		}
+
+		/// <summary>A meal that also heals (out of a fight, before the medical supplies), while food has room for it:
+		/// the one that heals most, the smaller of equals. Null: none.</summary>
+		public static ItemEffect HealingMeal(IEnumerable<ItemEffect> items, double food)
+		{
+			ItemEffect best = null;
+			foreach (var i in items)
+			{
+				if (i == null || !i.IsFood || i.Hurts || i.Health <= 0 || !Fits(i, food))
+					continue;
+				if (best == null || i.Health > best.Health || (i.Health == best.Health && i.Food < best.Food))
+					best = i;
+			}
+
+			return best;
+		}
+
+		/// <summary>A meal that lowers radiation (modded food; no vanilla food does), while food has room for it.</summary>
+		public static ItemEffect RadiationMeal(IEnumerable<ItemEffect> items, double food)
+		{
+			ItemEffect best = null;
+			foreach (var i in items)
+			{
+				if (i == null || !i.IsFood || i.Hurts || i.Radiation >= 0 || !Fits(i, food))
+					continue;
+				if (best == null || i.Radiation < best.Radiation || (i.Radiation == best.Radiation && i.Food < best.Food))
+					best = i;
+			}
+
+			return best;
+		}
+
+		/// <summary>The medical supply for a need (not food): the medkit, powerkit or radiation kit that does most.</summary>
+		public static ItemEffect Kit(IEnumerable<ItemEffect> items, Need need)
+		{
+			ItemEffect best = null;
+			double bestGain = 0;
+			foreach (var i in items)
+			{
+				if (i == null || i.IsFood)
+					continue;
+				double gain = Gain(i, need);
+				if (gain > bestGain)
+				{
+					best = i;
+					bestGain = gain;
+				}
+			}
+
+			return best;
+		}
+
+		/// <summary>What an item does for a need (positive helps).</summary>
+		public static double Gain(ItemEffect i, Need need)
+		{
+			switch (need)
+			{
+				case Need.Health: return i.Health;
+				case Need.Energy: return i.Energy;
+				case Need.Food: return i.Food;
+				case Need.Radiation: return -i.Radiation;
+				default: return 0;
+			}
+		}
+
+		/// <summary>Whether food has room for the whole item (within <see cref="Slack"/>).</summary>
+		public static bool Fits(ItemEffect i, double food)
+		{
+			return i.Food <= 1 - food + Slack;
+		}
+
+		private static ItemEffect Fit(List<ItemEffect> items, double food, bool wholeOnly)
+		{
+			double room = 1 - food;
+			ItemEffect biggest = null;
+			ItemEffect smallestOver = null;
+			foreach (var i in items)
+			{
+				if (Fits(i, food))
+				{
+					if (biggest == null || i.Food > biggest.Food || (i.Food == biggest.Food && i.Health > biggest.Health))
+						biggest = i;
+				}
+				else if (!wholeOnly && room >= i.Food * MinUse)
+				{
+					if (smallestOver == null || i.Food < smallestOver.Food)
+						smallestOver = i;
+				}
+			}
+
+			return biggest ?? smallestOver;
+		}
+	}
+}

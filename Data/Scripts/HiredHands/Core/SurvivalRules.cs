@@ -1,0 +1,265 @@
+using System.Collections.Generic;
+
+namespace HiredHands.Core
+{
+	/// <summary>
+	/// Crew survive as players do (Phase 11, user 2026-11-28). Needs exist by the world's settings and the body's
+	/// definition; each is low past its threshold and critical past half of it (radiation: at the game's damage level);
+	/// and each is seen to only while low, by the cheapest way that covers it when supplies can be spared.
+	/// </summary>
+	public static class SurvivalRules
+	{
+		/// <summary>The radiation share at which the game starts to do damage (Stats.sbc SpaceCharacterRadiation
+		/// CriticalLevel), when the stat doesn't say.</summary>
+		public const double RadiationDamageLevel = 0.745;
+
+		/// <summary>Energy and gas at a block are topped up to this; a medical room heals to <see cref="CareRules.HealedAt"/>.</summary>
+		public const double FullAt = 0.99;
+
+		/// <summary>How often the plugin reports levels to the mod (and once before a despawn the mod asks for).</summary>
+		public const int ReportSeconds = 30;
+
+		public const string ShelteringEvent = "sheltering";
+
+		public const string RecoveredEvent = "recovered";
+
+		public const string NowhereEvent = "nowhere-to-recover";
+
+		public const string ResuppliedEvent = "resupplied";
+
+		/// <summary>Said when a fight's crew member falls back to recover (detail: where).</summary>
+		public const string FallingBackEvent = "falling-back";
+
+		/// <summary>Said when a starving crew member lies down in a bed or cryopod to wait for food (detail: where).</summary>
+		public const string StarvingEvent = "starving";
+
+		/// <summary>How far a crew member goes for a refill block or a shelter.</summary>
+		public const double BlockRangeMeters = 150;
+
+		/// <summary>How far a squad member at a critical need goes to recover alone (the leader's vehicle first, then
+		/// a faction grid).</summary>
+		public const double ShelterRangeMeters = 1000;
+
+		public static readonly Need[] All = { Need.Health, Need.Energy, Need.Oxygen, Need.Hydrogen, Need.Food, Need.Radiation };
+
+		/// <summary>
+		/// Whether a need, low in a fight, makes a crew member fight defensively and fall back to recover (user,
+		/// 2026-12-03: no one wants to die): health, energy, oxygen, food and radiation. Hydrogen is no emergency.
+		/// </summary>
+		public static bool Retreats(Need need)
+		{
+			return need != Need.Hydrogen;
+		}
+
+		/// <summary>Whether a crew member fights defensively now (no chasing, no seeking alerts; it still shoots what is in
+		/// range): any need that <see cref="Retreats"/> is low or critical.</summary>
+		public static bool Defensive(IDictionary<Need, NeedLevel> levels)
+		{
+			foreach (var kv in levels)
+			{
+				if (kv.Value != NeedLevel.Ok && Retreats(kv.Key))
+					return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>Whether a crew member walks off to see to a need: posted crew always; a squad or escort member at
+		/// critical (user, 2026-11-28), or in a fight for a need that <see cref="Retreats"/> (falling back).</summary>
+		public static bool GoesAlone(bool inGroup, Need need, NeedLevel level, bool fighting)
+		{
+			return !inGroup || level == NeedLevel.Critical || (fighting && Retreats(need));
+		}
+
+		/// <summary>How far a crew member goes for care: a squad or escort member at critical up to
+		/// <see cref="ShelterRangeMeters"/> (faction grids nearby), anyone else <see cref="BlockRangeMeters"/>.</summary>
+		public static double CareRange(bool inGroup, NeedLevel level)
+		{
+			return inGroup && level == NeedLevel.Critical ? ShelterRangeMeters : BlockRangeMeters;
+		}
+
+		public static bool Applies(Need need, SurvivalWorld world, SuitTraits suit)
+		{
+			if (world == null || suit == null)
+				return need == Need.Health;
+			switch (need)
+			{
+				case Need.Health: return true;
+				case Need.Energy: return !suit.UnlimitedEnergy;
+				case Need.Oxygen: return world.Oxygen && suit.UsesOxygen;
+				case Need.Hydrogen: return world.Jetpack && suit.HydrogenJetpack;
+				case Need.Food: return world.FoodRate > 0 && suit.HasFood;
+				default: return world.Radiation && suit.HasRadiation;
+			}
+		}
+
+		/// <summary>The threshold of a need as a share: Settings' Survival thresholds, and for health the injured
+		/// threshold.</summary>
+		public static double Threshold(Need need, SurvivalSettings s, int injuredPercent)
+		{
+			if (s == null)
+				s = new SurvivalSettings();
+			switch (need)
+			{
+				case Need.Health: return (injuredPercent > 0 && injuredPercent < 100 ? injuredPercent : 50) / 100.0;
+				case Need.Energy: return s.EnergyPercent / 100.0;
+				case Need.Oxygen: return s.OxygenPercent / 100.0;
+				case Need.Hydrogen: return s.HydrogenPercent / 100.0;
+				case Need.Food: return s.FoodPercent / 100.0;
+				default: return s.RadiationPercent / 100.0;
+			}
+		}
+
+		/// <summary>How badly a need wants seeing to at <paramref name="value"/> (a share; below 0: the body has no
+		/// such stat, so never).</summary>
+		public static NeedLevel Level(Need need, double value, double threshold, double radiationCritical)
+		{
+			if (value < 0)
+				return NeedLevel.Ok;
+			if (need == Need.Radiation)
+			{
+				double critical = radiationCritical > threshold ? radiationCritical : RadiationDamageLevel;
+				return value >= critical ? NeedLevel.Critical : value > threshold ? NeedLevel.Low : NeedLevel.Ok;
+			}
+
+			return value < threshold / 2 ? NeedLevel.Critical : value < threshold ? NeedLevel.Low : NeedLevel.Ok;
+		}
+
+		/// <summary>
+		/// Whether a need being seen to by <paramref name="step"/> is done: a block fills it (energy and gas to
+		/// <see cref="FullAt"/>, health to <see cref="CareRules.HealedAt"/>); radiation is done at half its threshold;
+		/// anything else once it is back past its threshold.
+		/// </summary>
+		public static bool Done(Need need, double value, double threshold, CareStep step)
+		{
+			if (value < 0)
+				return true;
+			if (need == Need.Radiation)
+				return value <= threshold / 2;
+			if (step == CareStep.Block)
+				return value >= (need == Need.Health ? CareRules.HealedAt : FullAt);
+			return value >= threshold;
+		}
+
+		/// <summary>
+		/// The ways to see to a need, in order (user, 2026-11-28). Out of a fight and short of critical, supplies are
+		/// spared: free recovery first (<paramref name="freeRecovery"/>: health regenerating in breathable air,
+		/// radiation decaying while sheltered), then a meal that helps, then a block or shelter, and a kit last. In a
+		/// fight or at critical, kits come first. In a fight the walks stay for a need that <see cref="Retreats"/>
+		/// (falling back, user 2026-12-03); hydrogen waits. Starving with nothing to eat, out of a fight: rest in a bed or
+		/// cryopod, where hunger stops, until food comes.
+		/// </summary>
+		public static List<CareStep> Steps(Need need, NeedLevel level, bool fighting, bool freeRecovery)
+		{
+			var steps = new List<CareStep>();
+			bool spare = !fighting && level != NeedLevel.Critical;
+			bool walk = !fighting || Retreats(need);
+			switch (need)
+			{
+				case Need.Health:
+					if (spare)
+					{
+						if (freeRecovery)
+							steps.Add(CareStep.Recovering);
+						steps.Add(CareStep.Eat);
+						steps.Add(CareStep.Block);
+						steps.Add(CareStep.Kit);
+					}
+					else
+					{
+						steps.Add(CareStep.Kit);
+						steps.Add(CareStep.Eat);
+						if (walk)
+							steps.Add(CareStep.Block);
+					}
+
+					break;
+				case Need.Radiation:
+					if (freeRecovery && spare)
+						steps.Add(CareStep.Recovering);
+					if (spare)
+					{
+						steps.Add(CareStep.Shelter);
+						steps.Add(CareStep.Eat);
+						steps.Add(CareStep.Kit);
+					}
+					else
+					{
+						steps.Add(CareStep.Kit);
+						steps.Add(CareStep.Eat);
+						if (walk)
+							steps.Add(CareStep.Shelter);
+					}
+
+					break;
+				case Need.Energy:
+					if (spare)
+					{
+						steps.Add(CareStep.Block);
+						steps.Add(CareStep.Kit);
+					}
+					else
+					{
+						steps.Add(CareStep.Kit);
+						if (walk)
+							steps.Add(CareStep.Block);
+					}
+
+					break;
+				case Need.Food:
+					steps.Add(CareStep.Eat);
+					if (walk)
+						steps.Add(CareStep.Stores);
+					if (level == NeedLevel.Critical && !fighting)
+						steps.Add(CareStep.Rest);
+					break;
+				default:
+					// Oxygen and hydrogen: bottles in the inventory refill the suit by themselves (the game's own), so
+					// a low tank means none is left.
+					if (walk)
+					{
+						steps.Add(CareStep.Block);
+						steps.Add(CareStep.Stores);
+					}
+
+					break;
+			}
+
+			return steps;
+		}
+
+		/// <summary>The most urgent need, or null: critical before low, then in <see cref="All"/>'s order (health,
+		/// energy, oxygen, hydrogen, food, radiation). <paramref name="levels"/> holds each need's level.</summary>
+		public static Need? Worst(IDictionary<Need, NeedLevel> levels)
+		{
+			Need? low = null;
+			foreach (var n in All)
+			{
+				NeedLevel l;
+				if (!levels.TryGetValue(n, out l))
+					continue;
+				if (l == NeedLevel.Critical)
+					return n;
+				if (l == NeedLevel.Low && low == null)
+					low = n;
+			}
+
+			return low;
+		}
+
+		/// <summary>The radio event for a need turning low (empty: none; energy has "low-power", health the injured
+		/// branch's own).</summary>
+		public static string LowEvent(Need need)
+		{
+			switch (need)
+			{
+				case Need.Energy: return FieldRules.LowPowerEvent;
+				case Need.Oxygen: return "low-oxygen";
+				case Need.Hydrogen: return "low-hydrogen";
+				case Need.Food: return "hungry";
+				case Need.Radiation: return "irradiated";
+				default: return string.Empty;
+			}
+		}
+	}
+}

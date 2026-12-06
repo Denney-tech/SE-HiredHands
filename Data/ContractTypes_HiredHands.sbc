@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <ContractTypes>
+        <!-- Hiring offer posted by the mod on NPC economy stations (HireOffers.cs). StrategyType stays None so the
+             economy never generates these on its own; the mod adds every one through IMyContractSystem.AddContract. -->
+        <ContractType xsi:type="MyObjectBuilder_ContractTypeDefinition">
+            <Id>
+                <TypeId>ContractTypeDefinition</TypeId>
+                <SubtypeId>HiredHands_Hire</SubtypeId>
+            </Id>
+            <DisplayName>Crew for hire</DisplayName>
+            <EnableForPlayerBlock>false</EnableForPlayerBlock>
+            <Icon>Textures\GUI\Icons\Contracts\BountyContract_PvE.dds</Icon>
+            <Icon>Textures\GUI\Icons\Contracts\BountyContract_PvEHeader.dds</Icon>
+            <MinimumReputation>0</MinimumReputation>
+            <FailReputationPrice>0</FailReputationPrice>
+            <MinimumMoney>0</MinimumMoney>
+            <MinStartingDeposit>0</MinStartingDeposit>
+            <MaxStartingDeposit>0</MaxStartingDeposit>
+            <DurationMultiplier>1</DurationMultiplier>
+            <MinReputationRequirement>-500</MinReputationRequirement>
+        </ContractType>
+    </ContractTypes>
+</Definitions>

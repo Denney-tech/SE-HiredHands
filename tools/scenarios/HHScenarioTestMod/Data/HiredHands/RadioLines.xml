@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scenario test: another mod's radio lines (RadioLinesFromMods). The line without an Event must log a warning. -->
+<RadioLineFile>
+  <Sets>
+    <Set Name="Test droids" Replace="true">
+      <Models><Model>HHTest_Droid</Model></Models>
+      <Lines>
+        <Line Event="greeted" Text="Test greeting for {0}." />
+        <Line Event="banter" Text="Test banter." />
+        <Line Text="This line has no event." />
+      </Lines>
+    </Set>
+  </Sets>
+</RadioLineFile>

@@ -1,0 +1,1002 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hired Hands radio lines. The server reads Data/HiredHands/RadioLines.xml from every loaded mod (this one
+  included) and RadioLines.xml from the world's storage folder. The README explains the format.
+-->
+<RadioLineFile>
+  <Sets>
+    <Set Name="Everyone">
+      <Lines>
+        <Line Event="healed" Text="Back on my feet after a stop at the {0}." />
+        <Line Event="healed" Text="Patched up at the {0}. Feeling much better." />
+        <Line Event="healed" Text="The {0} did a fine job on me." />
+        <Line Event="healed" Text="Patched up. Back to work." />
+        <Line Event="healed" Text="Good as new. Where was I?" />
+        <Line Event="fetched" Text="Picked up {0}." />
+        <Line Event="fetched" Text="Grabbed {0}. Heading back now." />
+        <Line Event="fetched" Text="Got {0}. Back to work." />
+        <Line Event="fetched" Text="Got what I needed from the stores." />
+        <Line Event="queued" Text="Queued {0}." />
+        <Line Event="queued" Text="Put an order in at the assembler." />
+        <Line Event="deposited" Text="Stowed {0}." />
+        <Line Event="deposited" Text="Put my spare kit away." />
+        <Line Event="inventory-full" Text="My pack's full; I can't carry {0}." />
+        <Line Event="inventory-full" Text="No room left for {0}. I'm full up." />
+        <Line Event="inventory-full" Text="Can't fit any {0} in my pack." />
+        <Line Event="inventory-full" Text="My pack's full." />
+        <Line Event="inventory-full" Text="Can't carry another thing. I need a storage run." />
+        <Line Event="target-down" Text="Target down: {0}." />
+        <Line Event="target-down" Text="Target down." />
+        <Line Event="squad-joined" Text="On my way to you." />
+        <Line Event="squad-joined" Text="With you. Lead the way." />
+        <Line Event="squad-joined" Text="Joining up. Where to?" />
+        <Line Event="order-follow" Text="Right behind you." />
+        <Line Event="order-follow" Text="Following." />
+        <Line Event="order-follow" Text="Moving with you." />
+        <Line Event="order-hold" Text="Holding here." />
+        <Line Event="order-hold" Text="Holding position." />
+        <Line Event="order-hold" Text="I'll stay put." />
+        <Line Event="order-attack" Text="Engaging {0}." />
+        <Line Event="order-attack" Text="Going after {0}." />
+        <Line Event="order-attack" Text="On it." />
+        <Line Event="order-attack-support" Text="Not my line of work. I'll stay close and keep out of the line of fire." />
+        <Line Event="order-attack-support" Text="I'll leave the shooting to you. I'm right behind you." />
+        <Line Event="order-regroup" Text="Regrouping." />
+        <Line Event="order-regroup" Text="Coming back to you." />
+        <Line Event="order-regroup" Text="On my way back." />
+        <Line Event="squad-waiting" Text="Lost sight of the boss. I'll wait here." />
+        <Line Event="squad-waiting" Text="No sign of our lead. Holding where I am." />
+        <Line Event="squad-resumed" Text="There you are. With you again." />
+        <Line Event="squad-resumed" Text="Good to see you back. Following." />
+        <Line Event="squad-stood-down" Text="Standing down. Heading back to my post." />
+        <Line Event="squad-stood-down" Text="Understood. Back to my usual work." />
+        <Line Event="escort-formed" Text="On you, boss. I'll bring the team." />
+        <Line Event="escort-formed" Text="Escort's mine. Nobody gets near you." />
+        <Line Event="escort-recruited" Text="{0}, you're with me." />
+        <Line Event="escort-recruited" Text="{0}, fall in. We're on escort." />
+        <Line Event="escort-split" Text="{0}, stay on the boss. Everyone else, perimeter." />
+        <Line Event="escort-split" Text="{0} on close guard. The rest of you, sweep the perimeter." />
+        <Line Event="escort-takeover" Text="I've got command. Stay sharp." />
+        <Line Event="escort-takeover" Text="I'm leading now. Same job: keep the boss alive." />
+        <Line Event="escort-leaderless" Text="No room for me in {0}'s team. I'll keep watch on my own." />
+        <Line Event="escort-leaderless" Text="{0} has a full team. I'll stay close anyway." />
+        <Line Event="escort-contact" Text="Contact, {0}! Move!" />
+        <Line Event="escort-contact" Text="{0} on the boss! Perimeter, go!" />
+        <Line Event="escort-contact" Text="Hostile near the boss! Move in!" />
+        <Line Event="order-mine" Text="Mining {0}. I'll keep it coming." />
+        <Line Event="order-mine" Text="On it: {0}. Drills out." />
+        <Line Event="order-mine" Text="Digging here. I'll haul it to the vehicle." />
+        <Line Event="order-mine" Text="Right, let's see what's under our feet." />
+        <Line Event="order-salvage" Text="Cutting up {0}. Stand clear." />
+        <Line Event="order-salvage" Text="Salvaging {0}. Anything useful goes in the hold." />
+        <Line Event="order-salvage" Text="On the wreck." />
+        <Line Event="order-explore" Text="Scouting around. I'll mark what I find." />
+        <Line Event="order-explore" Text="Taking a look around." />
+        <Line Event="order-explore" Text="Fanning out. Watch your markers." />
+        <Line Event="order-forage" Text="Foraging. Fresh food coming up." />
+        <Line Event="order-forage" Text="I'll see what grows out here, and what runs." />
+        <Line Event="order-forage" Text="Hunting and gathering. Keep the vehicle's hold open." />
+        <Line Event="hauled" Text="Hauled {0}." />
+        <Line Event="hauled" Text="Dropped off {0}. Back to it." />
+        <Line Event="hauled" Text="Unloaded {0}." />
+        <Line Event="no-cargo" Text="Nowhere to put this. I need a cargo container nearby." />
+        <Line Event="no-cargo" Text="My pack's full and there's no hold in reach. Stopping here." />
+        <Line Event="low-power" Text="Suit power's low. Off to recharge." />
+        <Line Event="low-power" Text="Running on fumes. I'll top up and come back." />
+        <Line Event="hungry" Text="Getting hungry. Down to {0}." />
+        <Line Event="hungry" Text="Stomach's growling. I'll grab a bite." />
+        <Line Event="low-oxygen" Text="Oxygen at {0}. I need a refill." />
+        <Line Event="low-oxygen" Text="Air's running low in this suit." />
+        <Line Event="low-hydrogen" Text="Hydrogen at {0}. Jetpack will be dry soon." />
+        <Line Event="low-hydrogen" Text="Tank's nearly out of hydrogen." />
+        <Line Event="irradiated" Text="Radiation at {0}. I need to get out of this." />
+        <Line Event="irradiated" Text="My dosimeter won't stop clicking." />
+        <Line Event="sheltering" Text="Pulling back to the {0} to recover. Back soon." />
+        <Line Event="sheltering" Text="I can't keep this up. Heading for the {0}." />
+        <Line Event="falling-back" Text="I'm in bad shape. Falling back to the {0}." />
+        <Line Event="falling-back" Text="Covering my retreat to the {0}!" />
+        <Line Event="starving" Text="Nothing left to eat. Lying down in the {0} to wait." />
+        <Line Event="starving" Text="Starving here. Resting in the {0} till food turns up." />
+        <Line Event="recovered" Text="Recovered. Rejoining you." />
+        <Line Event="recovered" Text="Better now. On my way back." />
+        <Line Event="nowhere-to-recover" Text="Nowhere to recover out here. I'll stick with you." />
+        <Line Event="nowhere-to-recover" Text="No shelter in reach. Pushing on." />
+        <Line Event="resupplied" Text="Restocked my kit: {0}." />
+        <Line Event="resupplied" Text="Took {0}. Kit is topped up." />
+        <Line Event="recharged" Text="Suit charged at the {0}." />
+        <Line Event="recharged" Text="Topped up at the {0}. Back to it." />
+        <Line Event="refilled" Text="Tanks refilled at the {0}." />
+        <Line Event="refilled" Text="Gas topped up at the {0}." />
+        <Line Event="salvaged" Text="Nothing more to take from {0}." />
+        <Line Event="salvaged" Text="{0} is stripped." />
+        <Line Event="scout-ore" Text="Found {0} ore. Marked it." />
+        <Line Event="scout-ore" Text="{0} deposit here. I've put a marker on it." />
+        <Line Event="scout-wreck" Text="Wreck spotted: {0}. Marked." />
+        <Line Event="scout-wreck" Text="There's a grid out here, {0}. I've marked it." />
+        <Line Event="scout-threat" Text="Contact: {0}! Watch yourselves." />
+        <Line Event="scout-threat" Text="Hostile spotted, {0}." />
+        <Line Event="deal-offer" Text="Shall I order? {0}" />
+        <Line Event="ordered" Text="Ordered {0}." />
+        <Line Event="ordered" Text="Order placed: {0}." />
+        <Line Event="delivered" Text="Delivery in: {0}." />
+        <Line Event="delivered" Text="Our order arrived: {0}." />
+        <Line Event="no-station" Text="No station sells {0} at a fair price right now." />
+        <Line Event="no-station" Text="Can't find {0} anywhere worth buying." />
+        <Line Event="no-room" Text="No room in the cargo, so the {0} went back." />
+        <Line Event="no-funds" Text="We can't pay for {0}. Can someone top up the account?" />
+        <Line Event="deal-declined" Text="All right, I won't order it." />
+      </Lines>
+    </Set>
+    <Set Name="Security">
+      <Roles><Role>Security</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}. All quiet here." />
+        <Line Event="greeted" Text="Evening, {0}. Keeping watch." />
+        <Line Event="greeted" Text="Evening, {0}. All quiet on my watch." />
+        <Line Event="greeted" Text="Hello {0}. Keep your eyes open out there." />
+        <Line Event="greeted" Text="Morning, {0}. Nothing has tried the doors today." />
+        <Line Event="greeted" Text="{0}, good timing. I just finished a sweep." />
+        <Line Event="target-down" Text="Hostile down: {0}." />
+        <Line Event="target-down" Text="{0} is down. Area's clear for now." />
+        <Line Event="target-down" Text="Took down {0}. Nothing else moved." />
+        <Line Event="target-down" Text="{0} won't be bothering us again." />
+        <Line Event="target-down" Text="Threat neutralised." />
+        <Line Event="target-down" Text="Threat neutralised. Keep your eyes open anyway." />
+        <Line Event="target-down" Text="Attacker down. Watching the corridor, just in case." />
+        <Line Event="banter" Text="Quiet shift so far." />
+        <Line Event="banter" Text="Anyone else hear that? No? Just the vents, then." />
+        <Line Event="banter" Text="Checking the perimeter again." />
+        <Line Event="banter" Text="Quiet night so far. I like it that way." />
+        <Line Event="banter" Text="I check the locks twice. Old habit." />
+        <Line Event="banter" Text="Nobody sneaks past me unless they're very, very quiet." />
+        <Line Event="banter" Text="A good guard notices small things. Like that wobbly railing." />
+        <Line Event="banter" Text="Coffee's cold, but the watch goes on." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Nothing to report." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Nothing to report." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. The doors are secure and the watch is calm." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. The doors are secure and the watch is calm." />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. Want me to sweep the hangar?" />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. Want me to sweep the hangar?" />
+      </Lines>
+    </Set>
+    <Set Name="Security, men">
+      <Roles><Role>Security</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Best man on this watch. Nothing gets past me." />
+        <Line Event="banter" Text="Guard's son to the bone. I check every hatch twice." />
+        <Line Event="greeted" Text="Evening, {0}. Your guard is a man of his word." />
+      </Lines>
+    </Set>
+    <Set Name="Security, women">
+      <Roles><Role>Security</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Best woman on this watch. Nothing gets past me." />
+        <Line Event="banter" Text="Guard's daughter to the bone. I check every hatch twice." />
+        <Line Event="greeted" Text="Evening, {0}. Your guard is a woman of her word." />
+      </Lines>
+    </Set>
+    <Set Name="Mercenary">
+      <Roles><Role>Mercenary</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}. Ready when you are." />
+        <Line Event="greeted" Text="Boss. Say the word, {0}." />
+        <Line Event="greeted" Text="Ready when you are, {0}. Point me at the trouble." />
+        <Line Event="greeted" Text="{0}! Good, I was getting bored of waiting." />
+        <Line Event="greeted" Text="Hello {0}. Lead on, I'm right behind you." />
+        <Line Event="greeted" Text="Looking sharp, {0}. Who are we shooting today?" />
+        <Line Event="target-down" Text="Got {0}." />
+        <Line Event="target-down" Text="Target down. {0} won't be giving trouble." />
+        <Line Event="target-down" Text="{0} is done for. Easy shot." />
+        <Line Event="target-down" Text="Got {0}, boss. Next target?" />
+        <Line Event="target-down" Text="Target down. What's next?" />
+        <Line Event="target-down" Text="Target's gone. Who's next on the list?" />
+        <Line Event="target-down" Text="Clean shot. The rest should run now." />
+        <Line Event="banter" Text="Getting restless. When do we move out?" />
+        <Line Event="banter" Text="Weapons cleaned and ready." />
+        <Line Event="banter" Text="I'd rather be out there than sitting here." />
+        <Line Event="banter" Text="Pay is good, the food is better. Can't complain." />
+        <Line Event="banter" Text="I've been in worse places than this." />
+        <Line Event="banter" Text="My armour needs polishing again. Never ends." />
+        <Line Event="banter" Text="Quiet days make me nervous." />
+        <Line Event="banter" Text="You learn to sleep anywhere in the field." />
+        <Line Event="greeted" Listener="Male" Text="Good to see you, sir. Ready when you are." />
+        <Line Event="greeted" Listener="Female" Text="Good to see you, ma'am. Ready when you are." />
+        <Line Event="greeted" Listener="Male" Text="Looking sharp, sir. Where are we headed?" />
+        <Line Event="greeted" Listener="Female" Text="Looking sharp, ma'am. Where are we headed?" />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. Got a job for your soldier?" />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. Got a job for your soldier?" />
+        <Line Event="squad-joined" Text="Locked and loaded. Point me at the trouble." />
+        <Line Event="order-attack" Text="{0}? Consider it done." />
+        <Line Event="order-attack" Text="Weapons free on {0}." />
+        <Line Event="order-hold" Text="Digging in. Nothing gets past this spot." />
+        <Line Event="order-regroup" Text="Falling back to you." />
+        <Line Event="squad-stood-down" Text="Standing down. Call me when it gets loud again." />
+      </Lines>
+    </Set>
+    <Set Name="Mercenary, men">
+      <Roles><Role>Mercenary</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Come on then, pirates. This lad has been bored all week." />
+        <Line Event="banter" Text="Paid well, fight well. That's this man's motto." />
+        <Line Event="greeted" Text="Hey {0}. Your hired man is ready for orders." />
+      </Lines>
+    </Set>
+    <Set Name="Mercenary, women">
+      <Roles><Role>Mercenary</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Come on then, pirates. This lass has been bored all week." />
+        <Line Event="banter" Text="Paid well, fight well. That's this woman's motto." />
+        <Line Event="greeted" Text="Hey {0}. Your hired woman is ready for orders." />
+      </Lines>
+    </Set>
+    <Set Name="Engineer">
+      <Roles><Role>Engineer</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="Hey {0}. Everything's holding together." />
+        <Line Event="greeted" Text="{0}. Mind the welding sparks." />
+        <Line Event="greeted" Text="Hey {0}. The welder's charged and ready." />
+        <Line Event="greeted" Text="Morning, {0}. Got a few welds I'm proud of." />
+        <Line Event="greeted" Text="{0}! Want to see the new hull plating?" />
+        <Line Event="greeted" Text="Hi {0}. Anything need fixing?" />
+        <Line Event="repaired" Text="{0} repaired." />
+        <Line Event="repaired" Text="Fixed the {0}." />
+        <Line Event="repaired" Text="{0} is back to full." />
+        <Line Event="repaired" Text="Fixed the {0}. Good as new." />
+        <Line Event="repaired" Text="{0} is repaired and holding nicely." />
+        <Line Event="repaired" Text="Finished the {0}. Take a look, it's solid." />
+        <Line Event="repaired" Text="Patched the {0}. Nobody will spot the dents." />
+        <Line Event="placed" Text="Started building a {0}." />
+        <Line Event="placed" Text="New {0} going up." />
+        <Line Event="placed" Text="Started building the {0}. Watch the sparks." />
+        <Line Event="placed" Text="Placing the {0} now. Mind your head." />
+        <Line Event="queued" Text="Queued {0}; I'll weld when it's made." />
+        <Line Event="queued" Text="Ordered the parts I'm missing." />
+        <Line Event="out-of-parts" Text="Out of parts. I need {0}." />
+        <Line Event="out-of-parts" Text="Need {0} before I can carry on." />
+        <Line Event="out-of-parts" Text="Can't finish the job without {0}." />
+        <Line Event="out-of-parts" Text="Out of parts, and the stores are empty." />
+        <Line Event="out-of-parts" Text="Stores are bare. Can someone check the cargo bay?" />
+        <Line Event="waiting-for-materials" Text="The assembler's waiting on {0}." />
+        <Line Event="waiting-for-materials" Text="The assembler is stuck. It needs more {0}." />
+        <Line Event="waiting-for-materials" Text="The assembler can't make parts without {0}. Load some in?" />
+        <Line Event="waiting-for-materials" Text="The assembler's waiting on materials." />
+        <Line Event="waiting-for-materials" Text="The assembler is idle. It's starving for ingots." />
+        <Line Event="waiting-for-materials" Text="Nothing's coming off the assembler. Bring ingots, please." />
+        <Line Event="not-researched" Text="We haven't unlocked the {0} yet." />
+        <Line Event="not-researched" Text="I can't build the {0} yet. Research it first." />
+        <Line Event="not-researched" Text="We haven't researched that block yet." />
+        <Line Event="not-researched" Text="Some blocks are still locked. Research will fix that." />
+        <Line Event="no-welder" Text="I've lost my welder ({0})." />
+        <Line Event="no-welder" Text="I've lost my welder." />
+        <Line Event="no-welder" Text="Where did my welder go? Somebody has it." />
+        <Line Event="no-welder" Text="Without my welder I'm just someone with opinions." />
+        <Line Event="weld-blocked" Text="Something's in the way of my welder: {0}." />
+        <Line Event="weld-blocked" Text="The {0} is in the way of my weld." />
+        <Line Event="weld-blocked" Text="Clear the way, the {0} is blocking my weld." />
+        <Line Event="weld-blocked" Text="Something's in the way of my welder." />
+        <Line Event="weld-blocked" Text="Weld is blocked. Move whatever's in the way." />
+        <Line Event="cannot-place" Text="There's no room to build the {0}." />
+        <Line Event="cannot-place" Text="No room to place the {0}. Clear some space." />
+        <Line Event="cannot-place" Text="The {0} won't fit here." />
+        <Line Event="cannot-place" Text="There's no room to build that." />
+        <Line Event="cannot-place" Text="This spot is too tight to build in." />
+        <Line Event="banter" Text="Every weld holds if you do it right." />
+        <Line Event="banter" Text="I'll get to that wobbly panel tomorrow." />
+        <Line Event="banter" Text="Who keeps leaving tools in the airlock?" />
+        <Line Event="banter" Text="This hull creaks like an old freighter. I love it." />
+        <Line Event="banter" Text="Lunch first, then the conveyor line. Simple." />
+        <Line Event="banter" Text="Every bolt I tighten makes me sleep better." />
+        <Line Event="banter" Text="Someone left a grinder in the corridor again." />
+        <Line Event="banter" Text="The reactor hums nicely tonight. Sounds healthy." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Hull's patched and holding." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Hull's patched and holding." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. Welder's charged and ready." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. Welder's charged and ready." />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. Want to see the new connector?" />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. Want to see the new connector?" />
+      </Lines>
+    </Set>
+    <Set Name="Engineer, men">
+      <Roles><Role>Engineer</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Best welder on this ship, and this man knows it." />
+        <Line Event="banter" Text="Seams like glass. Proud of this lad's work." />
+        <Line Event="greeted" Text="Hey {0}. Your engineer is a man who loves a good weld." />
+      </Lines>
+    </Set>
+    <Set Name="Engineer, women">
+      <Roles><Role>Engineer</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Best welder on this ship, and this woman knows it." />
+        <Line Event="banter" Text="Seams like glass. Proud of this lass's work." />
+        <Line Event="greeted" Text="Hey {0}. Your engineer is a woman who loves a good weld." />
+      </Lines>
+    </Set>
+    <Set Name="Medic">
+      <Roles><Role>Medic</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="Hi {0}. Tell me if you're hurt." />
+        <Line Event="greeted" Text="{0}. Stay healthy out there." />
+        <Line Event="greeted" Text="Hello {0}. You look like you could use a check-up." />
+        <Line Event="greeted" Text="{0}, come here and let me look at you." />
+        <Line Event="greeted" Text="Hey {0}. Have you been drinking enough water?" />
+        <Line Event="greeted" Text="{0}! Sit down a minute, I'll be quick." />
+        <Line Event="treated" Text="Applied {0}." />
+        <Line Event="treated" Text="Patched someone up." />
+        <Line Event="treated" Text="Patched up and back on their feet." />
+        <Line Event="treated" Text="Medkit used. Hold still next time, please." />
+        <Line Event="treated" Text="Injury treated. Try not to do that again." />
+        <Line Event="treated" Text="All sorted. Drink some water, you hear?" />
+        <Line Event="out-of-medkits" Text="I'm out of medkits, and there are none in the stores." />
+        <Line Event="out-of-medkits" Text="No medkits left." />
+        <Line Event="out-of-medkits" Text="We're out of medkits. Check the cupboards again." />
+        <Line Event="out-of-medkits" Text="No medkits left anywhere. Someone order more." />
+        <Line Event="out-of-medkits" Text="The medkit shelf is bare. This is bad news." />
+        <Line Event="fetched" Text="Restocked: {0}." />
+        <Line Event="fetched" Text="Restocked my medkits." />
+        <Line Event="banter" Text="Remember to eat, everyone. That's medical advice." />
+        <Line Event="banter" Text="Nobody's bleeding today. Good." />
+        <Line Event="banter" Text="I counted the medkits again." />
+        <Line Event="banter" Text="Remember to stretch after long shifts, people." />
+        <Line Event="banter" Text="Sleep is medicine too. Don't skip it." />
+        <Line Event="banter" Text="I keep the medical bay spotless. Don't make me mop." />
+        <Line Event="banter" Text="Everyone's in one piece today. Best news there is." />
+        <Line Event="banter" Text="Who put a boot on the galley table? Really." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Any aches I should check?" />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Any aches I should check?" />
+        <Line Event="greeted" Listener="Male" Text="Sir, you've been on shift a while. Drink some water." />
+        <Line Event="greeted" Listener="Female" Text="Ma'am, you've been on shift a while. Drink some water." />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. The medical bay is stocked and waiting." />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. The medical bay is stocked and waiting." />
+      </Lines>
+    </Set>
+    <Set Name="Medic, men">
+      <Roles><Role>Medic</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Doctor's orders: sleep eight hours. This man means it." />
+        <Line Event="banter" Text="Nobody leaves the medical bay early. Not on this man's watch." />
+        <Line Event="greeted" Text="Hello {0}. Medic here, and I'm a man with a medkit." />
+      </Lines>
+    </Set>
+    <Set Name="Medic, women">
+      <Roles><Role>Medic</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Doctor's orders: sleep eight hours. This woman means it." />
+        <Line Event="banter" Text="Nobody leaves the medical bay early. Not on this woman's watch." />
+        <Line Event="greeted" Text="Hello {0}. Medic here, and I'm a woman with a medkit." />
+      </Lines>
+    </Set>
+    <Set Name="Quartermaster">
+      <Roles><Role>Quartermaster</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}. Need anything? I've got the stores." />
+        <Line Event="greeted" Text="Morning, {0}. Stores are in order." />
+        <Line Event="greeted" Text="Ah, {0}. I have your inventory list ready." />
+        <Line Event="greeted" Text="Hello {0}. Everything's counted and labelled, mostly." />
+        <Line Event="greeted" Text="{0}, you're just in time for the ammo count." />
+        <Line Event="greeted" Text="Morning, {0}. Please don't touch the shelves I just sorted." />
+        <Line Event="greeted" Text="Hey {0}. Bring back what you borrow, please." />
+        <Line Event="supplied" Text="Delivered {0}." />
+        <Line Event="supplied" Text="Delivered {0}, all counted." />
+        <Line Event="supplied" Text="Supplies delivered: {0}. Counted twice, as usual." />
+        <Line Event="supplied" Text="Hand delivery complete: {0}. Quite proud of that." />
+        <Line Event="supplied" Text="Delivery made." />
+        <Line Event="queued" Text="Ordered {0}." />
+        <Line Event="queued" Text="Put a supply order in." />
+        <Line Event="out-of-supplies" Text="We're short of {0}." />
+        <Line Event="out-of-supplies" Text="We have no {0} in stock." />
+        <Line Event="out-of-supplies" Text="I can't find any {0} anywhere. Sorry." />
+        <Line Event="out-of-supplies" Text="We're running short, and I can't find more." />
+        <Line Event="out-of-supplies" Text="The stock list is sadly short. I'll put in an order." />
+        <Line Event="out-of-supplies" Text="Nothing on the shelves matches that request." />
+        <Line Event="banter" Text="Stores are counted and logged." />
+        <Line Event="banter" Text="Someone took the last steel plates without signing for them." />
+        <Line Event="banter" Text="Ammo's where it should be." />
+        <Line Event="banter" Text="Labels matter. Everything has a place." />
+        <Line Event="banter" Text="Ammo is counted twice every tenth shift. Don't ask why." />
+        <Line Event="banter" Text="I've organised the crates three times today." />
+        <Line Event="banter" Text="Fuel levels are looking healthy, thanks to me." />
+        <Line Event="banter" Text="Please return the tools to the rack. All of them." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. The requisition forms are on my desk." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. The requisition forms are on my desk." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. Ammo's stocked, but please log what you take." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. Ammo's stocked, but please log what you take." />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. Your supplies are all accounted for." />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. Your supplies are all accounted for." />
+      </Lines>
+    </Set>
+    <Set Name="Quartermaster, men">
+      <Roles><Role>Quartermaster</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Stock counted twice. This quartermaster is a man of lists." />
+        <Line Event="banter" Text="This quartermaster's a man who loves a tidy shelf." />
+        <Line Event="greeted" Text="Hey {0}. Your quartermaster is a man with a clipboard." />
+      </Lines>
+    </Set>
+    <Set Name="Quartermaster, women">
+      <Roles><Role>Quartermaster</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Stock counted twice. This quartermaster is a woman of lists." />
+        <Line Event="banter" Text="This quartermaster's a woman who loves a tidy shelf." />
+        <Line Event="greeted" Text="Hey {0}. Your quartermaster is a woman with a clipboard." />
+      </Lines>
+    </Set>
+    <Set Name="Pilot">
+      <Roles><Role>Pilot</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}. She's ready to fly when you are." />
+        <Line Event="greeted" Text="Captain {0}. Helm's ready." />
+        <Line Event="greeted" Text="Hey {0}. Want to go for a spin?" />
+        <Line Event="greeted" Text="{0}! Perfect timing, the engines are warm." />
+        <Line Event="greeted" Text="Hello {0}. Ready to take her out?" />
+        <Line Event="greeted" Text="{0}, grab a seat. I'll keep it smooth." />
+        <Line Event="banter" Text="I miss open space." />
+        <Line Event="banter" Text="The thrusters sound a little rough. Probably nothing." />
+        <Line Event="banter" Text="Plotting routes in my head again." />
+        <Line Event="banter" Text="Nothing beats the feeling of a clean takeoff." />
+        <Line Event="banter" Text="I keep a list of my favourite flight paths." />
+        <Line Event="banter" Text="Flying is easy. The hard part is keeping coffee in the cup." />
+        <Line Event="banter" Text="Thrusters sound happy today. So do I." />
+        <Line Event="banter" Text="One day I'll take her past the big planet and back." />
+        <Line Event="flight-start" Text="Course laid in for {0}. Hold on to something." />
+        <Line Event="flight-start" Text="Heading for {0}." />
+        <Line Event="flight-start" Text="On our way to {0}." />
+        <Line Event="flight-arrived" Text="We're at {0}." />
+        <Line Event="flight-arrived" Text="Arrived at {0}. Holding here." />
+        <Line Event="flight-arrived" Text="{0}, as ordered. Smooth ride, if I say so myself." />
+        <Line Event="flight-stopped" Text="Holding position." />
+        <Line Event="flight-stopped" Text="All stop." />
+        <Line Event="flight-stuck" Text="Can't get through this way. Give me another route." />
+        <Line Event="flight-stuck" Text="Something's in the way and I can't get round it. Stopping." />
+        <Line Event="flight-aborted" Text="I'm not at the helm. Calling it off." />
+        <Line Event="flight-aborted" Text="Lost the helm. We're not going anywhere." />
+        <Line Event="vehicle-rush" Text="Moving in on {0}. Keep your heads down." />
+        <Line Event="vehicle-rush" Text="Coming round on {0}." />
+        <Line Event="vehicle-patrol" Text="Running the outer ring." />
+        <Line Event="vehicle-patrol" Text="Sweeping wide around you." />
+        <Line Event="vehicle-cover" Text="Holding over you." />
+        <Line Event="vehicle-cover" Text="In position. You're covered." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Course is set and the engines are warm." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Course is set and the engines are warm." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. Want a quick flight around the station?" />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. Want a quick flight around the station?" />
+        <Line Event="greeted" Listener="Male" Text="Afternoon, sir. The cockpit's yours whenever you like." />
+        <Line Event="greeted" Listener="Female" Text="Afternoon, ma'am. The cockpit's yours whenever you like." />
+      </Lines>
+    </Set>
+    <Set Name="Pilot, men">
+      <Roles><Role>Pilot</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Nothing beats a clear sky. I'm a happy man up here." />
+        <Line Event="banter" Text="Smooth burn, no shaking. This pilot's a lucky lad." />
+        <Line Event="greeted" Text="Hey {0}. Your pilot is a man who loves a long burn." />
+      </Lines>
+    </Set>
+    <Set Name="Pilot, women">
+      <Roles><Role>Pilot</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="Nothing beats a clear sky. I'm a happy woman up here." />
+        <Line Event="banter" Text="Smooth burn, no shaking. This pilot's a lucky lass." />
+        <Line Event="greeted" Text="Hey {0}. Your pilot is a woman who loves a long burn." />
+      </Lines>
+    </Set>
+    <Set Name="Miner">
+      <Roles><Role>Miner</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}. Mind the rubble." />
+        <Line Event="greeted" Text="Morning, {0}. The drill's warm and ready." />
+        <Line Event="greeted" Text="Hey {0}. Found anything shiny lately?" />
+        <Line Event="greeted" Text="{0}! Don't step in the hole, I just dug it." />
+        <Line Event="greeted" Text="Afternoon, {0}. Rock's soft today." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Ore's coming along nicely." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Ore's coming along nicely." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. Another good haul today." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. Another good haul today." />
+        <Line Event="hauled" Text="Another load in: {0}." />
+        <Line Event="hauled" Text="{0} in the hold. The refinery won't go hungry." />
+        <Line Event="no-ore" Text="No {0} anywhere near here. I've looked." />
+        <Line Event="no-ore" Text="Can't find any {0} around. Want me to try somewhere else?" />
+        <Line Event="banter" Text="Stone, stone, stone, iron. Stone again." />
+        <Line Event="banter" Text="You can hear the ore if you listen. Or maybe that's my drill." />
+        <Line Event="banter" Text="I've got gravel in places gravel shouldn't go." />
+        <Line Event="banter" Text="A good seam is better than a holiday." />
+        <Line Event="banter" Text="Drill bits don't grow on trees, you know." />
+        <Line Event="banter" Text="Somebody has to dig up all the stuff everybody else builds with." />
+        <Line Event="banter" Text="I dreamt about platinum again." />
+        <Line Event="banter" Text="Ice is honest work. Cold, but honest." />
+      </Lines>
+    </Set>
+    <Set Name="Miner, men">
+      <Roles><Role>Miner</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This miner's a man who knows his rocks." />
+        <Line Event="banter" Text="Give a man a drill and he'll dig all day." />
+        <Line Event="greeted" Text="Hey {0}. Your miner's a man with dirt under his nails." />
+      </Lines>
+    </Set>
+    <Set Name="Miner, women">
+      <Roles><Role>Miner</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This miner's a woman who knows her rocks." />
+        <Line Event="banter" Text="Give a woman a drill and she'll dig all day." />
+        <Line Event="greeted" Text="Hey {0}. Your miner's a woman with dirt under her nails." />
+      </Lines>
+    </Set>
+    <Set Name="Chef">
+      <Roles><Role>Chef</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}! Hungry? There's something on the stove." />
+        <Line Event="greeted" Text="Morning, {0}. Today's special is whatever we've got." />
+        <Line Event="greeted" Text="Hey {0}. Wash your hands before you touch anything." />
+        <Line Event="greeted" Text="{0}. Mind the hot pans." />
+        <Line Event="greeted" Text="Afternoon, {0}. Dinner's on its way." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. Table's ready when you are." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. Table's ready when you are." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Coffee's fresh." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Coffee's fresh." />
+        <Line Event="cooked" Text="{0} ready. Come and get it." />
+        <Line Event="cooked" Text="Fresh {0} in the stores." />
+        <Line Event="cooked" Text="Order up: {0}." />
+        <Line Event="no-ingredients" Text="I can't cook {0} with what's in the stores." />
+        <Line Event="no-ingredients" Text="The pantry's bare. Bring me some produce." />
+        <Line Event="no-ingredients" Text="Out of ingredients for {0}. Who's been snacking?" />
+        <Line Event="banter" Text="Nobody ever thanks the cook." />
+        <Line Event="banter" Text="Space food doesn't have to taste like packing foam." />
+        <Line Event="banter" Text="A crew marches on its stomach. Or flies, whatever." />
+        <Line Event="banter" Text="I can do a lot with vegetables. Not miracles, but a lot." />
+        <Line Event="banter" Text="Who keeps eating the chili straight from the stores?" />
+        <Line Event="banter" Text="Salt would help. We never have salt." />
+        <Line Event="banter" Text="The secret ingredient is not asking what's in it." />
+        <Line Event="banter" Text="A good meal fixes most things. The rest need a medic." />
+      </Lines>
+    </Set>
+    <Set Name="Chef, men">
+      <Roles><Role>Chef</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This chef's a man who knows his spices." />
+        <Line Event="banter" Text="Give a man a stove and he'll feed the whole ship." />
+        <Line Event="greeted" Text="Hey {0}. Your chef's a man with flour on his sleeves." />
+      </Lines>
+    </Set>
+    <Set Name="Chef, women">
+      <Roles><Role>Chef</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This chef's a woman who knows her spices." />
+        <Line Event="banter" Text="Give a woman a stove and she'll feed the whole ship." />
+        <Line Event="greeted" Text="Hey {0}. Your chef's a woman with flour on her sleeves." />
+      </Lines>
+    </Set>
+    <Set Name="Farmer">
+      <Roles><Role>Farmer</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}! Mind the seedlings." />
+        <Line Event="greeted" Text="Morning, {0}. The plots are looking healthy." />
+        <Line Event="greeted" Text="Hey {0}. Want to see the new sprouts?" />
+        <Line Event="greeted" Text="{0}. Don't step on the beds." />
+        <Line Event="greeted" Text="Afternoon, {0}. Harvest is coming along." />
+        <Line Event="greeted" Listener="Male" Text="Morning, sir. Good growing weather in here." />
+        <Line Event="greeted" Listener="Female" Text="Morning, ma'am. Good growing weather in here." />
+        <Line Event="greeted" Listener="Male" Text="Evening, sir. The crops send their regards." />
+        <Line Event="greeted" Listener="Female" Text="Evening, ma'am. The crops send their regards." />
+        <Line Event="harvested" Text="Harvest in: {0}." />
+        <Line Event="harvested" Text="Picked {0}. Fresh as it gets out here." />
+        <Line Event="crops-died" Text="Lost the plant in the {0}. Check water and temperature." />
+        <Line Event="crops-died" Text="Something killed the crop in the {0}." />
+        <Line Event="thirsty-crops" Text="The {0} is dry. The plants need water." />
+        <Line Event="thirsty-crops" Text="No water reaching the {0}. Check the irrigation." />
+        <Line Event="no-seeds" Text="Out of seeds. Nothing to plant." />
+        <Line Event="no-seeds" Text="Empty plots and no seeds to put in them." />
+        <Line Event="hauled" Text="Produce is in the cargo: {0}." />
+        <Line Event="hauled" Text="Stored {0}. The chef will be pleased." />
+        <Line Event="foraged" Text="Picked {0} off a wild bush." />
+        <Line Event="foraged" Text="Found {0} growing wild. Into the bag." />
+        <Line Event="foraged" Text="{0}. The seeds from this'll grow back home." />
+        <Line Event="hunted" Text="Got the {0}. Dressing it now." />
+        <Line Event="hunted" Text="{0} down. Meat for the chef." />
+        <Line Event="hunted" Text="One {0} fewer out here. More for the pot." />
+        <Line Event="nothing-to-forage" Text="Nothing left to pick or hunt around here." />
+        <Line Event="nothing-to-forage" Text="This patch is picked clean. Move us somewhere new." />
+        <Line Event="banter" Text="Plants don't care how far we are from a sun. Mine don't, anyway." />
+        <Line Event="banter" Text="Talking to the tomatoes helps. Don't tell anyone." />
+        <Line Event="banter" Text="Hydroponics is just gardening with more pipes." />
+        <Line Event="banter" Text="I measured the grain again. It grew a millimetre." />
+        <Line Event="banter" Text="A good soil mix is worth more than a reactor. Almost." />
+        <Line Event="banter" Text="Mushrooms like the dark. They'd love this corridor." />
+        <Line Event="banter" Text="Fresh greens beat ration bars every time." />
+        <Line Event="banter" Text="Every plant out here is a small miracle." />
+      </Lines>
+    </Set>
+    <Set Name="Farmer, men">
+      <Roles><Role>Farmer</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This farmer's a man with soil under his nails." />
+        <Line Event="banter" Text="Give a man a plot and he'll feed the crew." />
+        <Line Event="greeted" Text="Hey {0}. Your farmer's a man with green thumbs." />
+      </Lines>
+    </Set>
+    <Set Name="Farmer, women">
+      <Roles><Role>Farmer</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="This farmer's a woman with soil under her nails." />
+        <Line Event="banter" Text="Give a woman a plot and she'll feed the crew." />
+        <Line Event="greeted" Text="Hey {0}. Your farmer's a woman with green thumbs." />
+      </Lines>
+    </Set>
+    <Set Name="Broker">
+      <Roles><Role>Broker</Role></Roles>
+      <Lines>
+        <Line Event="greeted" Text="{0}! Good to see you. Business is moving." />
+        <Line Event="greeted" Text="Ah, {0}. I've been watching the markets." />
+        <Line Event="greeted" Text="{0}. Prices are up, prices are down. The usual." />
+        <Line Event="greeted" Text="Hello, {0}. Anything you need bought or sold?" />
+        <Line Event="greeted" Listener="Male" Text="Good day, sir. The ledgers are in order." />
+        <Line Event="greeted" Listener="Female" Text="Good day, ma'am. The ledgers are in order." />
+        <Line Event="greeted" Listener="Male" Text="Sir. Say the word and I'll find you a deal." />
+        <Line Event="greeted" Listener="Female" Text="Ma'am. Say the word and I'll find you a deal." />
+        <Line Event="deal-tip" Text="A deal here: {0}." />
+        <Line Event="deal-tip" Text="Worth a look: {0}." />
+        <Line Event="deal-tip" Text="Psst. {0}." />
+        <Line Event="deal-offer" Text="{0}" />
+        <Line Event="deal-offer" Text="Your call. {0}" />
+        <Line Event="bought" Text="Bought {0}." />
+        <Line Event="bought" Text="Done. {0}, and I talked them down." />
+        <Line Event="sold" Text="Sold {0}." />
+        <Line Event="sold" Text="Done. {0}, a better price than they wanted." />
+        <Line Event="contract-taken" Text="Contract signed: {0}." />
+        <Line Event="contract-taken" Text="I took the contract: {0}." />
+        <Line Event="contract-done" Text="Contract finished and paid: {0}." />
+        <Line Event="contract-done" Text="Handed in {0}. Payment received." />
+        <Line Event="deal-arranged" Text="I arranged a private deal: {0}." />
+        <Line Event="deal-arranged" Text="Had a quiet word with the station. {0}." />
+        <Line Event="no-funds" Text="Not enough in the faction account for {0}." />
+        <Line Event="no-funds" Text="I'd buy {0}, but the account is too thin." />
+        <Line Event="deal-declined" Text="Understood. No deal." />
+        <Line Event="deal-declined" Text="Your loss. I'll keep looking." />
+        <Line Event="ordered" Text="Ordered {0}. I got them to shave the price." />
+        <Line Event="delivered" Text="Delivered as promised: {0}." />
+        <Line Event="no-funds" Text="I need credits for {0}. Deposit some in the faction account?" />
+        <Line Event="banter" Text="Buy low, sell high. Everything else is details." />
+        <Line Event="banter" Text="Every station has a price it won't tell you about." />
+        <Line Event="banter" Text="Credits don't sleep. Neither do I, much." />
+        <Line Event="banter" Text="A contract is just a promise with a price tag." />
+        <Line Event="banter" Text="The trick is knowing what the other side needs." />
+        <Line Event="banter" Text="Ice is cheap until you're thirsty." />
+        <Line Event="banter" Text="Never take the first offer. Or the second." />
+        <Line Event="banter" Text="I keep a ledger of every station we've seen." />
+      </Lines>
+    </Set>
+    <Set Name="Broker, men">
+      <Roles><Role>Broker</Role></Roles>
+      <Genders><Gender>Male</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="A man's word is his bond. A contract is better." />
+        <Line Event="banter" Text="Every deal needs a man who'll walk away from it." />
+        <Line Event="greeted" Text="{0}. Your broker's a man of business today." />
+      </Lines>
+    </Set>
+    <Set Name="Broker, women">
+      <Roles><Role>Broker</Role></Roles>
+      <Genders><Gender>Female</Gender></Genders>
+      <Lines>
+        <Line Event="banter" Text="A woman's word is her bond. A contract is better." />
+        <Line Event="banter" Text="Every deal needs a woman who'll walk away from it." />
+        <Line Event="greeted" Text="{0}. Your broker's a woman of business today." />
+      </Lines>
+    </Set>
+  </Sets>
+  <!-- Free-time conversations: 2 to 4 parts, each cast to a different crew member; {0} is the first name
+       of whoever spoke the line before (for the first line, the next to speak). -->
+  <Conversations>
+    <Conversation Name="Missing coffee">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Who finished the coffee again?" />
+        <Line Part="2" Text="Not me, {0}. I only had one cup, honest." />
+        <Line Part="1" Text="One cup before breakfast isn't a crime, I suppose." />
+        <Line Part="2" Text="Then you can make the next pot. Fair's fair." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Air vent hum">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The air vent's making that humming noise again." />
+        <Line Part="2" Text="Maybe it's singing to itself." />
+        <Line Part="1" Text="Singing I could live with. That sounds like grinding." />
+        <Line Part="2" Text="Then ask it nicely to hum quieter, {0}." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Lost wrench">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Anyone seen my wrench? I left it on the bench." />
+        <Line Part="2" Text="Check under the spare gloves, {0}." />
+        <Line Part="1" Text="Found it. It was hiding under the cables." />
+        <Line Part="2" Text="Next time I'm tying it to the bench." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Dinner rota">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Is it my turn to cook tonight?" />
+        <Line Part="2" Text="It is. And it's soup again, isn't it?" />
+        <Line Part="1" Text="The soup's fine, {0}. Nobody's complained yet." />
+        <Line Part="2" Text="That's because everyone's too hungry to talk." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Stars">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Did you see the stars from the viewport today?" />
+        <Line Part="2" Text="I did, on my shift. Bright as anything." />
+        <Line Part="1" Text="I missed it. Wake me next time!" />
+        <Line Part="2" Text="Sure, {0}. If you bring snacks." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Snack shelf sign">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Who put a Do Not Touch sign on the snack shelf?" />
+        <Line Part="2" Text="Me. I'm protecting my stash." />
+        <Line Part="1" Text="Your stash is dried fruit, {0}." />
+        <Line Part="2" Text="Very valuable dried fruit." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Music on the channel">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Whose music is that on the common channel?" />
+        <Line Part="2" Text="Yours, {0}, I think. Nobody else hums that badly." />
+        <Line Part="1" Text="It's the only good music aboard." />
+        <Line Part="2" Text="Good taste. Turn it down a notch for the rest of us, though." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Stuck hangar door">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The hangar door's stuck halfway again." />
+        <Line Part="2" Text="I'll reset it. Give me a minute." />
+        <Line Part="1" Text="Last time that took all morning, {0}." />
+        <Line Part="2" Text="This time I've got coffee, so it'll be quicker." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Wet corridor">
+      <Parts>
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Who left the corridor floor wet again?" />
+        <Line Part="2" Text="The cleaning bot, probably. It loves its job too much." />
+        <Line Part="1" Text="It's been spinning in circles all morning, {0}." />
+        <Line Part="2" Text="Then it's dancing, not cleaning." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Rock talk">
+      <Parts>
+        <Part><Roles><Role>Miner</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Found a vein of cobalt this morning. Beautiful thing." />
+        <Line Part="2" Text="You say that about every rock, {0}." />
+        <Line Part="1" Text="Every rock is beautiful. Some are just more beautiful." />
+        <Line Part="2" Text="Wash your hands before lunch, at least." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Mystery stew">
+      <Parts>
+        <Part><Roles><Role>Chef</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Tried something new tonight. Stew." />
+        <Line Part="2" Text="What's in it, {0}?" />
+        <Line Part="1" Text="Things that grew. Mostly." />
+        <Line Part="2" Text="I'll have the ration bar, thanks." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Fresh greens">
+      <Parts>
+        <Part><Roles><Role>Farmer</Role></Roles></Part>
+        <Part><Roles><Role>Chef</Role></Roles></Part>
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The vegetables are coming in nicely." />
+        <Line Part="2" Text="Good. I'm sick of cooking algae, {0}." />
+        <Line Part="1" Text="Mushrooms next week, if the beds stay damp." />
+        <Line Part="2" Text="Then I'll make dumplings. Don't tell the crew." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Ammo count">
+      <Parts>
+        <Part><Roles><Role>Quartermaster</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The ammo count's off by six rounds." />
+        <Line Part="2" Text="Six rounds? Maybe pirates took them." />
+        <Line Part="1" Text="Or someone used them for target practice, {0}." />
+        <Line Part="2" Text="Count again before lunch, then. And leave the pirates out of it." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Quiet watch">
+      <Parts>
+        <Part><Roles><Role>Security</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Sensors are clear. Nothing's moved out there." />
+        <Line Part="2" Text="Good to hear, {0}. Keep your eyes open." />
+        <Line Part="1" Text="My eyes are always open. Even at lunch." />
+        <Line Part="2" Text="That explains why you never blink." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Bored">
+      <Parts>
+        <Part><Roles><Role>Mercenary</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Quiet again. I'm bored of waiting." />
+        <Line Part="2" Text="Be glad the pirates aren't interested in us today." />
+        <Line Part="1" Text="Pirates would make a nice change from the coffee." />
+        <Line Part="2" Text="Careful what you wish for, {0}." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Good weld">
+      <Parts>
+        <Part><Roles><Role>Engineer</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="That new panel on the frame's holding perfectly." />
+        <Line Part="2" Text="Nice work. Check the seam twice?" />
+        <Line Part="1" Text="Three times. I could weld in my sleep." />
+        <Line Part="2" Text="Please don't, {0}. Last time you set the bench on fire." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Drink water">
+      <Parts>
+        <Part><Roles><Role>Medic</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Everyone drinks water with the next meal. Doctor's orders." />
+        <Line Part="2" Text="Water again? I'd rather have the bitter coffee." />
+        <Line Part="1" Text="Coffee doesn't count as water, {0}." />
+        <Line Part="2" Text="Fine. My coffee gets a splash of water, then." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Smooth turn">
+      <Parts>
+        <Part><Roles><Role>Pilot</Role></Roles></Part>
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="She handled that turn beautifully today." />
+        <Line Part="2" Text="Show-off. I'm still waiting for my flying lesson." />
+        <Line Part="1" Text="Come up to the cockpit, {0}, and I'll teach you." />
+        <Line Part="2" Text="Only if you promise not to scrape the dock again!" />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Thruster repair">
+      <Parts>
+        <Part><Roles><Role>Engineer</Role></Roles></Part>
+        <Part><Roles><Role>Pilot</Role></Roles></Part>
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The thrusters have cooled down. Repair's finished." />
+        <Line Part="2" Text="Great. So we can finally get out of this hangar." />
+        <Line Part="1" Text="Just don't fly into the hangar door, {0}." />
+        <Line Part="2" Text="That was one time! One time." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Bruise">
+      <Parts>
+        <Part><Roles><Role>Medic</Role></Roles></Part>
+        <Part><Roles><Role>Mercenary</Role></Roles></Part>
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Anyone who was sparring today gets a check." />
+        <Line Part="2" Text="I'm fine. Just a bruise." />
+        <Line Part="1" Text="Let me see it first, {0}." />
+        <Line Part="2" Text="It's the size of a coin. Hardly a wound." />
+        <Line Part="1" Text="Then you get a biscuit for being brave." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Storage keycard">
+      <Parts>
+        <Part><Roles><Role>Quartermaster</Role></Roles></Part>
+        <Part><Roles><Role>Security</Role></Roles></Part>
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Who's got the spare keycard for the storage room?" />
+        <Line Part="2" Text="I've got one here, {0}. Want it?" />
+        <Line Part="1" Text="Yes please. I need to count the crates in there." />
+        <Line Part="2" Text="Good luck. Last time you counted them twice." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Mess hall lights">
+      <Parts>
+        <Part />
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Who fixed the lights in the mess? They look great." />
+        <Line Part="2" Text="Not me, {0}. Ask whoever was up the ladder this morning." />
+        <Line Part="3" Text="That was me. Took an hour." />
+        <Line Part="1" Text="Then I owe you a cake, {0}." />
+        <Line Part="3" Text="Make it a small one. We still have to fit through the hatch." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Tomatoes">
+      <Parts>
+        <Part />
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="The new farm plot's growing! Look at those tomatoes." />
+        <Line Part="2" Text="They look good enough to eat, {0}." />
+        <Line Part="3" Text="Don't eat them yet. They need a few more days." />
+        <Line Part="1" Text="Fine. But I'm counting them every morning." />
+      </Lines>
+    </Conversation>
+    <Conversation Name="Shuttle seat">
+      <Parts>
+        <Part />
+        <Part />
+        <Part />
+      </Parts>
+      <Lines>
+        <Line Part="1" Text="Is the shuttle ready for the supply run?" />
+        <Line Part="2" Text="Nearly. Tank's full, but one seat's wobbly." />
+        <Line Part="3" Text="I can fix a wobbly seat in five minutes." />
+        <Line Part="2" Text="Then you can test it first, {0}!" />
+      </Lines>
+    </Conversation>
+  </Conversations>
+</RadioLineFile>

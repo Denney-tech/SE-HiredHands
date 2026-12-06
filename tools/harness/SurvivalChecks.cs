@@ -1,0 +1,223 @@
+using System.Collections.Generic;
+using System.Linq;
+using HiredHands.Core;
+
+namespace HiredHands.Harness
+{
+    /// <summary>Phase 11, crew survive as players do (user decisions 2026-11-28): which needs exist, thresholds and
+    /// levels, the order of care that spares medical supplies, meal choice, the personal kit, role duties, and the
+    /// levels' wire and record formats.</summary>
+    public static class SurvivalChecks
+    {
+        public static void Run()
+        {
+            Applies();
+            Levels();
+            Steps();
+            Meals();
+            Kit();
+            Duties();
+            Wire();
+        }
+
+        private static SuitTraits Player()
+        {
+            return new SuitTraits { UsesOxygen = true, HydrogenJetpack = true, HasFood = true, HasRadiation = true };
+        }
+
+        private static void Applies()
+        {
+            Check.Section("survival: which needs exist");
+            var world = new SurvivalWorld();
+            Check.That(SurvivalRules.All.All(n => SurvivalRules.Applies(n, world, Player())), "a player suit in a survival world has all six");
+            var droid = new SuitTraits { HasFood = false, HasRadiation = false, UnlimitedEnergy = false };
+            Check.That(!SurvivalRules.Applies(Need.Oxygen, world, droid) && !SurvivalRules.Applies(Need.Hydrogen, world, droid) && !SurvivalRules.Applies(Need.Food, world, droid),
+                "a droid without oxygen use, jetpack or food never needs them");
+            Check.That(SurvivalRules.Applies(Need.Energy, world, droid) && SurvivalRules.Applies(Need.Health, world, droid), "but needs energy and health");
+            Check.That(!SurvivalRules.Applies(Need.Energy, world, new SuitTraits { UnlimitedEnergy = true }), "an NPC suit's unlimited energy never runs low");
+            Check.That(!SurvivalRules.Applies(Need.Hydrogen, new SurvivalWorld { Jetpack = false }, Player()), "jetpacks off: no hydrogen");
+            Check.That(!SurvivalRules.Applies(Need.Oxygen, new SurvivalWorld { Oxygen = false }, Player()), "oxygen off: no oxygen");
+            Check.That(!SurvivalRules.Applies(Need.Food, new SurvivalWorld { FoodRate = 0 }, Player()), "hunger off: no food");
+            Check.That(!SurvivalRules.Applies(Need.Radiation, new SurvivalWorld { Radiation = false }, Player()), "radiation off: no radiation");
+            Check.That(SurvivalRules.Applies(Need.Health, null, null) && !SurvivalRules.Applies(Need.Food, null, null), "unknown: only health");
+        }
+
+        private static void Levels()
+        {
+            Check.Section("survival: thresholds and levels");
+            var d = Settings.Defaults();
+            Check.That(d.Survival.EnergyPercent == 25 && d.Survival.OxygenPercent == 25 && d.Survival.HydrogenPercent == 25 && d.Survival.FoodPercent == 30 &&
+                d.Survival.RadiationPercent == 40, "player-like defaults: 25/25/25, food 30, radiation 40");
+            Check.Near(0.5f, (float)SurvivalRules.Threshold(Need.Health, d.Survival, d.InjuredThresholdPercent), 0.001f, "health uses the injured threshold");
+            var bad = new Settings { Survival = new SurvivalSettings { FoodPercent = 0, RadiationPercent = 120 }, Kit = null };
+            var warnings = new List<string>();
+            bad.Validate(warnings);
+            Check.That(bad.Survival.FoodPercent == 30 && bad.Survival.RadiationPercent == 40 && bad.Kit != null && warnings.Count == 2,
+                "out-of-range thresholds are repaired with a warning each, a missing kit filled in (" + string.Join("; ", warnings) + ")");
+
+            Check.Equal(NeedLevel.Ok, SurvivalRules.Level(Need.Food, 0.31, 0.3, 0), "food above its threshold is fine");
+            Check.Equal(NeedLevel.Low, SurvivalRules.Level(Need.Food, 0.29, 0.3, 0), "below it, low");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Food, 0.14, 0.3, 0), "below half of it, critical");
+            Check.Equal(NeedLevel.Ok, SurvivalRules.Level(Need.Oxygen, -1, 0.25, 0), "a stat the body lacks never wants seeing to");
+            Check.Equal(NeedLevel.Ok, SurvivalRules.Level(Need.Radiation, 0.3, 0.4, 0.745), "radiation under its threshold is fine");
+            Check.Equal(NeedLevel.Low, SurvivalRules.Level(Need.Radiation, 0.5, 0.4, 0.745), "over it, low");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Radiation, 0.75, 0.4, 0.745), "at the game's damage level, critical");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Radiation, 0.75, 0.4, 0), "the damage level defaults to the game's 74.5%");
+
+            Check.That(!SurvivalRules.Done(Need.Energy, 0.5, 0.25, CareStep.Block) && SurvivalRules.Done(Need.Energy, 0.995, 0.25, CareStep.Block), "a block fills energy");
+            Check.That(SurvivalRules.Done(Need.Energy, 0.5, 0.25, CareStep.Kit), "a kit only needs it past its threshold");
+            Check.That(!SurvivalRules.Done(Need.Radiation, 0.3, 0.4, CareStep.Shelter) && SurvivalRules.Done(Need.Radiation, 0.19, 0.4, CareStep.Shelter), "shelter until radiation is at half its threshold");
+            Check.That(!SurvivalRules.Done(Need.Health, 0.9, 0.5, CareStep.Block) && SurvivalRules.Done(Need.Health, 0.99, 0.5, CareStep.Block), "a medical room heals all the way");
+
+            var levels = new Dictionary<Need, NeedLevel> { { Need.Health, NeedLevel.Low }, { Need.Food, NeedLevel.Critical }, { Need.Energy, NeedLevel.Low } };
+            Check.Equal((Need?)Need.Food, SurvivalRules.Worst(levels), "critical comes first");
+            levels[Need.Food] = NeedLevel.Ok;
+            Check.Equal((Need?)Need.Health, SurvivalRules.Worst(levels), "then health before energy");
+            Check.Equal((Need?)null, SurvivalRules.Worst(new Dictionary<Need, NeedLevel> { { Need.Food, NeedLevel.Ok } }), "nothing low: nothing to do");
+            Check.That(SurvivalRules.LowEvent(Need.Food) == "hungry" && SurvivalRules.LowEvent(Need.Oxygen) == "low-oxygen" && SurvivalRules.LowEvent(Need.Hydrogen) == "low-hydrogen" &&
+                SurvivalRules.LowEvent(Need.Radiation) == "irradiated" && SurvivalRules.LowEvent(Need.Energy) == "low-power", "radio events for low needs");
+        }
+
+        private static void Steps()
+        {
+            Check.Section("survival: sparing medical supplies");
+            var health = SurvivalRules.Steps(Need.Health, NeedLevel.Low, false, true);
+            Check.That(health.SequenceEqual(new[] { CareStep.Recovering, CareStep.Eat, CareStep.Block, CareStep.Kit }),
+                "out of a fight, health: free regeneration, a healing meal, a block, then a medkit (" + string.Join(",", health) + ")");
+            Check.That(SurvivalRules.Steps(Need.Health, NeedLevel.Low, false, false)[0] == CareStep.Eat, "without breathable air, the meal first");
+            Check.That(SurvivalRules.Steps(Need.Health, NeedLevel.Low, true, true).SequenceEqual(new[] { CareStep.Kit, CareStep.Eat, CareStep.Block }), "in a fight, the medkit first, then falling back to a block");
+            Check.That(SurvivalRules.Steps(Need.Health, NeedLevel.Critical, false, true)[0] == CareStep.Kit, "at critical, the medkit first");
+            var rad = SurvivalRules.Steps(Need.Radiation, NeedLevel.Low, false, false);
+            Check.That(rad.SequenceEqual(new[] { CareStep.Shelter, CareStep.Eat, CareStep.Kit }), "radiation: shelter, a meal that lowers it, then a radiation kit (" + string.Join(",", rad) + ")");
+            Check.That(SurvivalRules.Steps(Need.Radiation, NeedLevel.Low, false, true)[0] == CareStep.Recovering, "already sheltered: let it decay");
+            Check.That(SurvivalRules.Steps(Need.Radiation, NeedLevel.Critical, false, false)[0] == CareStep.Kit, "at critical, the kit first");
+            Check.That(SurvivalRules.Steps(Need.Energy, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Block, CareStep.Kit }), "energy: recharge at a block, then a powerkit");
+            Check.That(SurvivalRules.Steps(Need.Energy, NeedLevel.Critical, false, false)[0] == CareStep.Kit, "at critical, the powerkit first");
+            Check.That(SurvivalRules.Steps(Need.Food, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Eat, CareStep.Stores }), "food: eat, then fetch from stores");
+            Check.That(SurvivalRules.Steps(Need.Oxygen, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Block, CareStep.Stores }), "oxygen: bottles refill by themselves, so a block, then a bottle from stores");
+            Check.That(SurvivalRules.Steps(Need.Hydrogen, NeedLevel.Critical, true, false).Count == 0, "no hydrogen trips in a fight (no emergency)");
+
+            Check.Section("falling back and starving (user, 2026-12-03)");
+            Check.That(SurvivalRules.Steps(Need.Oxygen, NeedLevel.Low, true, false).SequenceEqual(new[] { CareStep.Block, CareStep.Stores }), "low oxygen in a fight: fall back to a refill");
+            Check.That(SurvivalRules.Steps(Need.Energy, NeedLevel.Low, true, false).SequenceEqual(new[] { CareStep.Kit, CareStep.Block }), "low energy in a fight: a powerkit, else fall back");
+            Check.That(SurvivalRules.Steps(Need.Radiation, NeedLevel.Low, true, false).SequenceEqual(new[] { CareStep.Kit, CareStep.Eat, CareStep.Shelter }), "irradiated in a fight: a kit, else shelter");
+            Check.That(SurvivalRules.Steps(Need.Food, NeedLevel.Low, true, false).SequenceEqual(new[] { CareStep.Eat, CareStep.Stores }), "hungry in a fight: eat, else fetch food");
+            Check.That(SurvivalRules.Steps(Need.Food, NeedLevel.Critical, false, false).SequenceEqual(new[] { CareStep.Eat, CareStep.Stores, CareStep.Rest }), "starving with nothing to eat: rest in a bed or cryopod");
+            Check.That(SurvivalRules.Steps(Need.Food, NeedLevel.Low, false, false).All(s => s != CareStep.Rest) && SurvivalRules.Steps(Need.Food, NeedLevel.Critical, true, false).All(s => s != CareStep.Rest), "only when starving, and never in a fight");
+            Check.That(SurvivalRules.Retreats(Need.Health) && SurvivalRules.Retreats(Need.Food) && SurvivalRules.Retreats(Need.Radiation) && !SurvivalRules.Retreats(Need.Hydrogen), "every need but hydrogen sends a fighter back");
+            var defensive = new Dictionary<Need, NeedLevel> { { Need.Health, NeedLevel.Ok }, { Need.Hydrogen, NeedLevel.Critical } };
+            Check.That(!SurvivalRules.Defensive(defensive), "low hydrogen alone keeps the fight as it is");
+            defensive[Need.Energy] = NeedLevel.Low;
+            Check.That(SurvivalRules.Defensive(defensive), "low energy makes it defensive");
+            Check.That(SurvivalRules.GoesAlone(false, Need.Food, NeedLevel.Low, false), "posted crew go when low");
+            Check.That(!SurvivalRules.GoesAlone(true, Need.Food, NeedLevel.Low, false) && SurvivalRules.GoesAlone(true, Need.Food, NeedLevel.Critical, false), "a squad member alone only at critical");
+            Check.That(SurvivalRules.GoesAlone(true, Need.Health, NeedLevel.Low, true) && !SurvivalRules.GoesAlone(true, Need.Hydrogen, NeedLevel.Low, true), "or falling back from a fight (not for hydrogen)");
+            Check.That(SurvivalRules.CareRange(true, NeedLevel.Critical) == SurvivalRules.ShelterRangeMeters && SurvivalRules.CareRange(true, NeedLevel.Low) == SurvivalRules.BlockRangeMeters
+                && SurvivalRules.CareRange(false, NeedLevel.Critical) == SurvivalRules.BlockRangeMeters, "falling back stays near (150 m); a squad member at critical goes up to 1 km");
+        }
+
+        private static ItemEffect Item(string id, double food, double health)
+        {
+            return new ItemEffect { Id = id, Food = food, Health = health };
+        }
+
+        private static void Meals()
+        {
+            Check.Section("survival: choosing a meal");
+            var cola = Item("ClangCola", 0.03, 0.05);
+            var ration = Item("Ration", 0.4, 0.1);
+            var soup = Item("Soup", 0.6, 0.1);
+            var steak = Item("SteakDinner", 1.0, 0.1);
+            var meat = Item("RawMeat", 0.3, -0.4);
+            var medkit = new ItemEffect { Id = "Medkit", Health = 0.25 };
+            var radkit = new ItemEffect { Id = "RadiationKit", Radiation = -1, Immunity = 1 };
+            var powerkit = new ItemEffect { Id = "Powerkit", Energy = 0.25 };
+            var all = new[] { cola, ration, soup, steak, meat, medkit, radkit, powerkit };
+
+            Check.Equal("Soup", Consumables.Meal(all, 0.29, 1, 0.5, false, false).Id, "at 29% food: the biggest meal that fits (soup, not the steak)");
+            Check.Equal("SteakDinner", Consumables.Meal(all, 0.02, 1, 0.5, false, false).Id, "nearly empty: the steak");
+            Check.Equal("Ration", Consumables.Meal(new[] { ration, steak }, 0.5, 1, 0.5, false, false).Id, "half full: the ration, not the steak");
+            Check.Equal("SteakDinner", Consumables.Meal(new[] { steak }, 0.25, 1, 0.5, false, false).Id, "only a big meal, mostly used: eaten");
+            Check.That(Consumables.Meal(new[] { steak }, 0.6, 1, 0.5, false, false) == null, "only a big meal, mostly wasted: not eaten");
+            Check.That(Consumables.Meal(new[] { steak }, 0.25, 1, 0.5, false, true) == null, "the routine eats only whole meals");
+            Check.That(Consumables.Meal(new[] { meat, medkit }, 0.25, 1, 0.5, false, false) == null, "raw meat only when starving");
+            Check.Equal("RawMeat", Consumables.Meal(new[] { meat }, 0.1, 1, 0.5, true, false).Id, "starving with nothing else and health to spare: raw meat");
+            Check.That(Consumables.Meal(new[] { meat }, 0.1, 0.8, 0.5, true, false) == null, "but not when it would take health below the threshold");
+            Check.Equal("Ration", Consumables.Meal(new[] { meat, ration }, 0.1, 1, 0.5, true, false).Id, "anything safe beats raw meat");
+
+            Check.Equal("Ration", Consumables.HealingMeal(all, 0.5).Id, "a healing meal that fits, healing most, the smaller of equals");
+            Check.That(Consumables.HealingMeal(new[] { steak, medkit }, 0.5) == null, "no room for the steak: no healing meal (the medkit is not food)");
+            Check.Equal("ClangCola", Consumables.HealingMeal(all, 0.99).Id, "nearly full: still room for a drink");
+            Check.That(Consumables.RadiationMeal(all, 0.5) == null, "no vanilla food lowers radiation");
+            var antirad = new ItemEffect { Id = "Antirad", Food = 0.1, Radiation = -0.3 };
+            Check.Equal("Antirad", Consumables.RadiationMeal(new[] { antirad, ration }, 0.5).Id, "a modded food that lowers radiation");
+            Check.Equal("Medkit", Consumables.Kit(all, Need.Health).Id, "the medkit for health");
+            Check.Equal("RadiationKit", Consumables.Kit(all, Need.Radiation).Id, "the radiation kit for radiation");
+            Check.Equal("Powerkit", Consumables.Kit(all, Need.Energy).Id, "the powerkit for energy");
+            Check.That(Consumables.Kit(new[] { steak }, Need.Health) == null, "food is never a kit");
+        }
+
+        private static void Kit()
+        {
+            Check.Section("survival: the personal kit");
+            var kit = Settings.Defaults().Kit;
+            Check.That(kit.Meals == 2 && kit.Medkits == 1 && kit.OxygenBottles == 1 && kit.HydrogenBottles == 1 && kit.Powerkits == 1 && kit.RadiationKits == 1,
+                "defaults: 2 meals, a medkit, a bottle of each gas, a powerkit, a radiation kit");
+            Check.Equal(2, Provisions.Wanted(KitItem.Meal, kit, CrewRole.Engineer, true), "an engineer keeps two meals");
+            Check.Equal(0, Provisions.Wanted(KitItem.OxygenBottle, kit, CrewRole.Engineer, false), "no bottle where oxygen doesn't apply");
+            Check.Equal(0, Provisions.Wanted(KitItem.Medkit, kit, CrewRole.Medic, true), "a medic's medkits are its own restock's, not the kit's");
+            Check.That(RoleDuties.RestocksItself(CrewRole.Medic, KitItem.Medkit) && !RoleDuties.RestocksItself(CrewRole.Quartermaster, KitItem.Medkit), "only the medic restocks medkits itself");
+            Check.Equal(1 + kit.Extras, Provisions.Wanted(KitItem.RadiationKit, kit, CrewRole.Medic, true), "a medic keeps extra radiation kits");
+            Check.Equal(2, Provisions.Wanted(KitItem.Meal, kit, CrewRole.Medic, true), "but not meals");
+            Check.That(Provisions.All.All(i => Provisions.Wanted(i, kit, CrewRole.Quartermaster, true) == Provisions.Wanted(i, kit, CrewRole.Pilot, true) + kit.Extras),
+                "a quartermaster keeps extras of everything");
+            Check.Equal(Need.Hydrogen, Provisions.For(KitItem.HydrogenBottle), "a hydrogen bottle serves hydrogen");
+            Check.Equal(2, Provisions.TopUp(3, 1, 5), "top up what is missing");
+            Check.Equal(1, Provisions.TopUp(3, 1, 1), "as far as it fits");
+            Check.Equal(0, Provisions.TopUp(1, 2, 5), "never more than wanted");
+        }
+
+        private static void Duties()
+        {
+            Check.Section("survival: overlapping duties");
+            Check.That(RoleDuties.Main(CrewRole.Medic, Duty.Treat) && RoleDuties.Main(CrewRole.Quartermaster, Duty.SupplyPeople), "medics treat, quartermasters supply");
+            Check.That(RoleDuties.Takes(CrewRole.Medic, Duty.Treat, true), "a medic treats whoever else is free");
+            Check.That(!RoleDuties.Takes(CrewRole.Quartermaster, Duty.Treat, true) && RoleDuties.Takes(CrewRole.Quartermaster, Duty.Treat, false),
+                "a quartermaster treats only when no medic is free");
+            Check.That(!RoleDuties.Does(CrewRole.Engineer, Duty.Treat) && !RoleDuties.Does(CrewRole.Miner, Duty.SupplyPeople), "others neither treat nor supply");
+            Check.That(RoleDuties.CarryFactor(CrewRole.Medic, Duty.Treat) == 2 && RoleDuties.CarryFactor(CrewRole.Quartermaster, Duty.Treat) == 1, "specialists carry double");
+        }
+
+        private static void Wire()
+        {
+            Check.Section("survival: levels on the wire and in records");
+            var v = new Vitals { Health = 0.5, Energy = 0.2534, Oxygen = 1, Food = 0.3, Radiation = 0, Immunity = 0 };
+            string text = v.Encode();
+            Check.Equal("0.5,0.253,1,,0.3,0,0", text, "seven fields, three decimals, empty for a stat the body lacks");
+            var back = Vitals.Decode(text);
+            Check.That(back.Health == 0.5 && back.Energy == 0.253 && back.Hydrogen == Vitals.None && back.Food == 0.3 && back.Radiation == 0, "and back");
+            Check.That(new Vitals().IsEmpty && new Vitals().Encode() == string.Empty && Vitals.Decode(string.Empty).IsEmpty, "a new hire has none");
+            Check.That(Vitals.Decode("x,-2,9").Health == Vitals.None && Vitals.Decode("x,-2,9").Energy == Vitals.None && Vitals.Decode("x,-2,9").Oxygen == 1,
+                "unreadable fields are none, over-full is full");
+
+            var s = Settings.Defaults();
+            s.Survival.FoodPercent = 35;
+            s.Kit.Meals = 3;
+            var r = new CrewRecord { Id = "v", Name = "Val", Role = CrewRole.Miner, IdentityId = 5, Vitals = text, State = CrewState.Deployed, GridId = 7, PostId = 8 };
+            var a = CrewAssignment.From(r, s, Routine.Duty);
+            var m = PluginProtocol.Parse(PluginProtocol.Assign(a));
+            Check.That(m.Kind == PluginMessageKind.Assign && m.Assignment.Survival.FoodPercent == 35 && m.Assignment.Kit.Meals == 3 && m.Assignment.Vitals == text &&
+                m.Assignment.FieldTool == a.FieldTool, "the assignment carries the thresholds, the kit and the levels to start with");
+            var fields = PluginProtocol.Assign(a).TrimEnd('\n', '\r').Split('\t');
+            var om = PluginProtocol.Parse(string.Join("\t", fields.Take(30)) + "\n");
+            Check.That(om.Kind == PluginMessageKind.Assign && om.Assignment.Survival.FoodPercent == 30 && om.Assignment.Kit.Meals == 2 && om.Assignment.Vitals == string.Empty,
+                "an older mod's assignment gets the defaults");
+            var rep = PluginProtocol.Parse(PluginProtocol.VitalsReport(5, v));
+            Check.That(rep.Kind == PluginMessageKind.Vitals && rep.IdentityId == 5 && rep.Vitals == text, "the plugin's report");
+            var ask = PluginProtocol.Parse(PluginProtocol.VitalsRequest(5));
+            Check.That(ask.Kind == PluginMessageKind.VitalsRequest && ask.IdentityId == 5, "and the mod's request");
+            var rows = TextCodec.Parse(RecordCodec.WriteAll(new[] { r }));
+            Check.Equal(text, RecordCodec.Read(rows[0]).Vitals, "the record keeps the levels through standby");
+        }
+    }
+}

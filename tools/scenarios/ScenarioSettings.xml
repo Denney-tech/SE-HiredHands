@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scenario runs only: Run-Scenarios.ps1 copies this into the test world's mod storage. Missing settings keep their defaults. -->
+<Settings>
+  <ScenarioHooks>true</ScenarioHooks>
+</Settings>
