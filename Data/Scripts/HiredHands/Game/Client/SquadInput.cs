@@ -24,9 +24,36 @@ namespace HiredHands.Game.Client
 		private readonly Dictionary<SquadOrder, MyKeys> m_keys = new Dictionary<SquadOrder, MyKeys>();
 		private KeyBindings m_bindings = new KeyBindings();
 
+		/// <summary>The order keys as read from <see cref="KeyBindings.FileName"/> (or the defaults): Rich HUD's binds
+		/// start from them.</summary>
+		public KeyBindings Bindings
+		{
+			get { return m_bindings; }
+		}
+
+		/// <summary>True while Rich HUD's binds give the orders instead (<see cref="Hud.HudControls"/>).</summary>
+		public bool Suspended { get; set; }
+
 		public string KeysText
 		{
 			get { return "Squad order keys: " + m_bindings.Describe() + ". Change them in " + KeyBindings.FileName + " in the mod's storage folder (%AppData%\\SpaceEngineers\\Storage)."; }
+		}
+
+		/// <summary>Deletes the key file once Rich HUD's binds have taken its keys over (user, 2026-12-06).</summary>
+		public static void RetireKeysFile()
+		{
+			try
+			{
+				if (MyAPIGateway.Utilities.FileExistsInLocalStorage(KeyBindings.FileName, typeof(SquadInput)))
+				{
+					MyAPIGateway.Utilities.DeleteFileInLocalStorage(KeyBindings.FileName, typeof(SquadInput));
+					Log.Info(KeyBindings.FileName + " carried over to Rich HUD's key binds and removed.");
+				}
+			}
+			catch (Exception e)
+			{
+				Log.Error("SquadInput.RetireKeysFile", e);
+			}
 		}
 
 		/// <summary>Reads the key file, writing the defaults the first time so the player has one to edit.</summary>
@@ -69,7 +96,7 @@ namespace HiredHands.Game.Client
 		/// <summary>Called every frame: an order key pressed (and nothing else open) gives that order.</summary>
 		public void Update()
 		{
-			if (m_keys.Count == 0 || MyAPIGateway.Session == null || MyAPIGateway.Session.Player == null)
+			if (Suspended || m_keys.Count == 0 || MyAPIGateway.Session == null || MyAPIGateway.Session.Player == null)
 				return;
 			var input = MyAPIGateway.Input;
 			if (input == null || MyAPIGateway.Gui.ChatEntryVisible || MyAPIGateway.Gui.IsCursorVisible)

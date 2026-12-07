@@ -803,7 +803,38 @@ silently does nothing. So every assignment is recorded instead.
           Workshop 1965654081, becomes a required dependency. Before building, check its recent comments against the
           Workshop rule, and read the client API and its licence. Without it loaded, the mod falls back to chat and
           the existing crew screen.
-        - Block toolbar actions: skipped (user). Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
+        - **Keys** (user, 2026-12-06): the wheel opens by holding **mouse button 5** (the user's mouse 4 is bound to
+          the Terminal; the free keyboard keys are all on the right). Talk-to-crew uses the game's Use control. The
+          Ctrl+Alt order keys move into Rich HUD binds with the same defaults; `Keys.txt`, when present, is read once
+          to carry the player's changes over, then retired. `/hh keys` points to Rich HUD's settings.
+        - **F quick menu** (user): a small menu at the crew member (Follow me, Wait here, Take into my squad, Stand
+          down, Open crew screen); the full screen is one entry.
+        - **Deal prompts** (user): answered by clicking on the prompt.
+        - **Design:**
+          - Rich HUD client 1.3.0.0 (MIT, Zachary Hembree) is copied unchanged into `Data/Scripts/HiredHands/RichHud/`
+            with its licence; lint leaves it alone. The game compiles mods as C# 6 (`MyScriptCompiler`), and so does
+            the client.
+          - `RichHudClient.Init` from `ClientCore.Start`; everything below builds in its init callback. Without Rich
+            HUD Master, `SquadInput` and `Keys.txt` keep working as now.
+          - The choices behind each control (wheel entries, quick-menu entries by the crew member's state, prompt
+            expiry, item-list filtering, the `Keys.txt` carry-over) go in `Core` with harness checks; the game side only
+            draws and sends the existing requests.
+          - F: a living character's Use does nothing in vanilla. The client sends `RequestKind.Interact` with the
+            character's entity id; the server answers only for its own faction's crew within reach, with the entries
+            to show.
+          - Deal prompts: on a crew member's `deal-offer` the server sends the proposal to whoever may answer (the
+            squad's leader; at a base, faction managers in radio reach) and withdraws it when the deal closes.
+          - Item lists: a Rich HUD window opened from the crew screen's Trading button area, with a search box and
+            stock steppers, sending the same `Broker` requests as chat.
+          - Untested in game: everything drawn (the scenarios run a dedicated server without a HUD).
+        - Block toolbar actions: skipped (user).
+        - **Built 2026-12-06:** Rich HUD client 1.3.0.0 vendored (`.editorconfig` marks it generated; MDK01 still
+          checks it); Core `WheelMenu`/`WheelEntry`/`WheelAction`, `QuickMenu`/`CrewContact`, `DealPrompts`/
+          `DealPrompt`/`DealClosed`, `ItemListModel`; `RequestKind.Interact`; codec tags K, D, X; server
+          `ServerCore.Controls` (Interact, prompts) and named deal answers; client `Game/Client/Hud/` (`HudControls`,
+          `CommandWheel`, `QuickMenuBox`, `DealPanel`, `ItemWindow`); the crew screen's Lists button; `Keys.txt`
+          carry-over to `Binds.xml`. Harness 1924; the broker scenarios pass. Open: Rich HUD Master's Workshop
+          comments (Steam rate-limited the read), and making it a required item when publishing. Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
           Steam inventory item).
 
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each

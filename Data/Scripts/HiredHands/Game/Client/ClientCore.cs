@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using HiredHands.Core;
 using HiredHands.Core.Ui;
+using HiredHands.Game.Client.Hud;
 using HiredHands.Game.Server;
 using Sandbox.ModAPI;
 using Sandbox.ModAPI.Interfaces.Terminal;
@@ -17,6 +18,7 @@ namespace HiredHands.Game.Client
 	{
 		private readonly Dictionary<long, IMyTerminalBlock> m_infoBlocks = new Dictionary<long, IMyTerminalBlock>();
 		private readonly SquadInput m_squad = new SquadInput();
+		private readonly HudControls m_hud;
 		private IMyTerminalControlSeparator m_separator;
 		private IMyTerminalControlButton m_crewButton;
 		private IMyTerminalControlSeparator m_weldSeparator;
@@ -31,6 +33,11 @@ namespace HiredHands.Game.Client
 		/// <summary>"Crew: Name (post)" by block, for the local player's faction, as the server last said.</summary>
 		private Dictionary<long, string> m_posts = new Dictionary<long, string>();
 		private bool m_postsAsked;
+
+		public ClientCore()
+		{
+			m_hud = new HudControls(m_squad, OpenScreenAt);
+		}
 
 		public static void Send(Request q)
 		{
@@ -67,18 +74,21 @@ namespace HiredHands.Game.Client
 			tc.CustomControlGetter += AddControls;
 			MyAPIGateway.Utilities.MessageEntered += OnChat;
 			m_squad.Load();
+			m_hud.Start();
 		}
 
-		/// <summary>Every frame: the squad order keys.</summary>
+		/// <summary>Every frame: the squad order keys, and the controls on Rich HUD.</summary>
 		public void Update()
 		{
 			m_squad.Update();
+			m_hud.Update(Now());
 		}
 
 		public void Unload()
 		{
 			MyAPIGateway.TerminalControls.CustomControlGetter -= AddControls;
 			MyAPIGateway.Utilities.MessageEntered -= OnChat;
+			m_hud.Unload();
 			foreach (var b in m_infoBlocks.Values)
 			{
 				b.AppendingCustomInfo -= AppendCrewInfo;
@@ -123,6 +133,27 @@ namespace HiredHands.Game.Client
 			if (ordered != null)
 			{
 				m_weldOrders = ordered;
+				return;
+			}
+
+			var contact = msg as CrewContact;
+			if (contact != null)
+			{
+				m_hud.OnContact(contact);
+				return;
+			}
+
+			var deal = msg as DealPrompt;
+			if (deal != null)
+			{
+				m_hud.OnDeal(deal, Now());
+				return;
+			}
+
+			var closed = msg as DealClosed;
+			if (closed != null)
+			{
+				m_hud.OnDealClosed(closed.CrewId);
 				return;
 			}
 
@@ -232,9 +263,22 @@ namespace HiredHands.Game.Client
 			else if (command.StartsWith(ChatCommands.Fly + " ", StringComparison.Ordinal))
 				FlyTo(command);
 			else if (command == ChatCommands.Keys)
-				MyAPIGateway.Utilities.ShowMessage("Hired Hands", m_squad.KeysText);
+				ShowKeys();
 			else
 				MyAPIGateway.Utilities.ShowMessage("Hired Hands", ChatCommands.Help);
+		}
+
+		/// <summary><c>/hh keys</c>: Rich HUD's key settings when it runs, else the key file's keys.</summary>
+		private void ShowKeys()
+		{
+			if (!m_hud.Ready)
+			{
+				MyAPIGateway.Utilities.ShowMessage("Hired Hands", m_squad.KeysText);
+				return;
+			}
+
+			MyAPIGateway.Utilities.ShowMessage("Hired Hands", HudControls.KeysText);
+			m_hud.OpenKeys();
 		}
 
 		private void AddControls(IMyTerminalBlock block, List<IMyTerminalControl> controls)
@@ -303,6 +347,13 @@ namespace HiredHands.Game.Client
 
 		private void OpenScreen(IMyTerminalBlock block)
 		{
+			OpenScreenAt(block.EntityId);
+		}
+
+		/// <summary>Opens the crew screen in the context of a block (0: none, from the quick menu of a crew member
+		/// without a post).</summary>
+		private void OpenScreenAt(long blockId)
+		{
 			if (m_models == null)
 				m_models = BotFactory.HumanoidModels();
 			if (m_screen != null && m_screen.IsOpen)
@@ -321,8 +372,11 @@ namespace HiredHands.Game.Client
 				}
 			}
 
+			m_screen.Model.ListsAvailable = m_hud.Ready;
+			if (m_hud.Ready)
+				m_screen.OpenLists = m_hud.OpenItems;
 			m_screen.Open();
-			Send(new Request { Kind = RequestKind.RosterQuery, BlockId = block.EntityId });
+			Send(new Request { Kind = RequestKind.RosterQuery, BlockId = blockId });
 		}
 	}
 }

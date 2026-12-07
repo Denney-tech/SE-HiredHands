@@ -160,3 +160,13 @@ dotnet_diagnostic.SA1101.severity = none   # PrefixLocalCallsWithThis (commonly 
 # ============================================================================
 [tools/harness/*.cs]
 dotnet_diagnostic.CA1305.severity = suggestion
+
+# ============================================================================
+# Vendored code: Rich HUD Framework client 1.3.0.0 (MIT, Zachary Hembree),
+# copied unchanged so it can be updated by copying again. Not ours to restyle,
+# so it is marked generated, which the style and quality analyzers skip. The mod
+# API whitelist (MDK01) still checks it, as the game does.
+# ============================================================================
+[Data/Scripts/HiredHands/RichHud/**.cs]
+generated_code = true
+dotnet_diagnostic.MDK01.severity = error

@@ -16,7 +16,8 @@ work as a player would, on foot with their own tools, in ten roles:
 Crew keep a daily routine, can go out with you as a squad or an escort, and talk on the radio.
 
 It needs Space Engineers 1.211 (Warfare 3) or later. It works in single player, on listen servers and on dedicated
-servers, and every player needs the mod (Workshop mods download automatically). Most roles also need the **Hired
+servers, and every player needs the mod (Workshop mods download automatically). Its menus use **Rich HUD
+Master**, which downloads with it. Most roles also need the **Hired
 Hands server plugin** on whoever hosts: Pulsar for single player and listen servers, Magnetar for dedicated servers
 ([Plugin/README.md](Plugin/README.md)). Players joining a server don't need it. Without it, only Security and Pilots
 are offered.
@@ -106,9 +107,9 @@ are offered.
    down. Security and Mercenaries fight as guards do. The other roles do their jobs around you (engineers repair
    your ship within 30 m of you, medics treat you and the squad first, then any friendly or allied people nearby,
    quartermasters supply you) and fight only in self-defence: an attack order leaves them supporting you.
-   `/hh keys` shows your keys. To change them, edit `Keys.txt` in the mod's folder under
-   `%AppData%\SpaceEngineers\Storage` (one `Order=Ctrl+Alt+Key` line each, key names as the game's: F, H,
-   NumPad5...).
+   `/hh keys` opens your keys in Rich HUD's settings (F2), where you can change them. Without Rich HUD Master,
+   edit `Keys.txt` in the mod's folder under `%AppData%\SpaceEngineers\Storage` instead (one `Order=Ctrl+Alt+Key`
+   line each, key names as the game's: F, H, NumPad5...).
 7. **Escorts.** **Lead my escort** on a Sergeant, Warden, Veteran or Elite makes them lead a bodyguard for you,
    alongside your own squad if you have one. The leader brings up to MaxSquadSize more (two more for a Warden or
    Elite) by itself: your leaderless escort members first, then fighters in reserve, then posted Security, each
@@ -173,6 +174,20 @@ any player, friend or foe, comes within range of their post, so they're there to
 standing down and coming back on duty over the radio. Faction members hear it when they're within 200 m of the crew
 member (or their post) or connected to its grid through antennas, the same reach the game's own NPC chat has.
 Nobody outside the faction hears it.
+
+## Quick controls
+
+With Rich HUD Master loaded (a required Workshop mod), you don't need chat commands:
+- **Command wheel:** hold **mouse button 5**, move the mouse towards an order (Follow, Hold, Attack, Regroup, Mine,
+  Salvage, Explore, Forage, Disembark, Stand down) and let go. Attack and Mine use what you were aiming at.
+- **Talk to a crew member:** look at one of your crew and press **F**. A small menu offers Follow me, Wait here and
+  Stand down for your squad, Take into my squad for others, and the crew screen.
+- **Deals:** when a broker (or a chef, quartermaster or Agronomist ordering) asks about a deal, it shows at the right
+  of your screen. Press **Enter** to get the cursor and click **Yes** or **No**.
+- **Wish and sell lists:** on a broker's crew screen, **Lists...** opens a window to search items and set how many
+  to keep.
+
+Change the keys in Rich HUD's settings (F2, or `/hh keys`).
 
 ## Server settings
 

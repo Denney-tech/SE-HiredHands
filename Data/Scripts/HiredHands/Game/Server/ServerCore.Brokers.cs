@@ -99,13 +99,20 @@ namespace HiredHands.Game.Server
 		/// <summary>
 		/// <c>/hh deal yes|no</c>: passed to the plugin for every broker in the sender's squad; the one with a deal waiting
 		/// acts on it and says so. With no broker in the squad, a faction manager answers the oldest deal a crew member
-		/// at a base proposed (user, 2026-12-06: any faction manager).
+		/// at a base proposed (user, 2026-12-06: any faction manager). A clicked prompt names its crew member
+		/// (<paramref name="named"/>), and the answer goes to that one alone.
 		/// </summary>
-		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes)
+		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord named)
 		{
 			if (!m_plugin.Handshake.Ready)
 			{
 				Reply(sender, "Brokers need the Hired Hands server plugin, which this server doesn't run.");
+				return;
+			}
+
+			if (named != null)
+			{
+				AnswerNamedDeal(sender, faction, mayManage, identity, yes, named);
 				return;
 			}
 
@@ -146,14 +153,45 @@ namespace HiredHands.Game.Server
 			Reply(sender, "Passed your " + (yes ? "yes" : "no") + " to " + oldest.Name + ".");
 		}
 
-		/// <summary>Keeps track of the deals crew propose, for answers from a base (<see cref="HandleDealAnswer"/>).</summary>
+		/// <summary>A clicked prompt's answer: the crew member must be in the sender's squad, or at a base with a deal
+		/// open and the sender one who manages crew.</summary>
+		private void AnswerNamedDeal(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord r)
+		{
+			string p = null;
+			if (r.FactionId != faction.FactionId || r.IdentityId == 0)
+				p = "That crew member isn't yours.";
+			else if (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage)
+				p = r.InGroup ? r.Name + " answers to the leader of their squad." : "Only your faction's leaders answer for the crew at your bases.";
+			if (p != null)
+			{
+				Reply(sender, p);
+				return;
+			}
+
+			m_openDeals.Remove(r.IdentityId);
+			m_plugin.AnswerDeal(r.IdentityId, yes);
+		}
+
+		/// <summary>Keeps track of the deals crew propose, for answers from a base (<see cref="HandleDealAnswer"/>),
+		/// and shows or withdraws their prompts.</summary>
 		private void NoteDeal(PluginMessage e)
 		{
-			if (e.EventName == Brokerage.ProposeEvent)
+			bool proposed = e.EventName == Brokerage.ProposeEvent;
+			bool closed = e.EventName == Brokerage.DeclinedEvent || e.EventName == Brokerage.BoughtEvent || e.EventName == Brokerage.SoldEvent
+				|| e.EventName == Brokerage.ArrangedEvent || e.EventName == Brokerage.ContractTakenEvent || e.EventName == Procurement.OrderedEvent;
+			if (!proposed && !closed)
+				return;
+			if (proposed)
 				m_openDeals[e.IdentityId] = m_tick;
-			else if (e.EventName == Brokerage.DeclinedEvent || e.EventName == Brokerage.BoughtEvent || e.EventName == Brokerage.SoldEvent
-				|| e.EventName == Brokerage.ArrangedEvent || e.EventName == Brokerage.ContractTakenEvent || e.EventName == Procurement.OrderedEvent)
+			else
 				m_openDeals.Remove(e.IdentityId);
+			var r = m_roster.FindByIdentity(e.IdentityId);
+			if (r == null)
+				return;
+			if (proposed)
+				SendDealPrompt(r, e.Detail);
+			else
+				SendDealClosed(r);
 		}
 	}
 }

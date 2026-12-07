@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using HiredHands.Core;
 using HiredHands.Core.Ui;
 using Sandbox.ModAPI;
 using VRage.Utils;
@@ -29,6 +31,9 @@ namespace HiredHands.Game.Client
 
 		public CrewScreenModel Model { get; private set; }
 
+		/// <summary>Opens the broker's item window (Rich HUD); null when it can't.</summary>
+		public Action<CrewRecord> OpenLists { get; set; }
+
 		protected override void OnHandleInput()
 		{
 			Vector2 cursor;
@@ -38,6 +43,18 @@ namespace HiredHands.Game.Client
 			var request = Model.HandleInput(cursor.X, cursor.Y, hasCursor, input.IsNewLeftMousePressed(), input.IsLeftMousePressed(), wheel, ClientCore.Now());
 			if (request != null)
 				ClientCore.Send(request);
+			if (Model.ListsRequested != null)
+			{
+				var broker = Model.ListsRequested;
+				Model.ListsRequested = null;
+				if (OpenLists != null)
+				{
+					Close();
+					OpenLists(broker);
+					return;
+				}
+			}
+
 			if (Model.CloseRequested)
 				Close();
 		}

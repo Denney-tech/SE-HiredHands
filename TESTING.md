@@ -7,7 +7,8 @@ to do and what should happen.
 **Before you start**
 - Ask Claude to deploy the mod (it was last deployed before Phase 14). The plugin is already in Pulsar.
 - Use a survival world with oxygen, hunger and economy stations on, Pulsar loaded with the Hired Hands plugin, and
-  about 100,000 SC in the faction's balance.
+  about 100,000 SC in the faction's balance. Add **Rich HUD Master** (Workshop 1965654081) to the world's mods: the
+  local copy of Hired Hands doesn't pull it in the way the Workshop copy will.
 - When something goes wrong, note the time and keep the newest `SpaceEngineers_*.log` from
   `%APPDATA%\SpaceEngineers`. Claude reads it.
 
@@ -41,6 +42,14 @@ to do and what should happen.
 - [ ] **Radio.**
   - Expected: you hear role lines and banter within antenna range, and none out of range.
   - Expected: the pacing doesn't feel spammy, and the female lines come from female models.
+
+- [ ] **Quick controls** (Rich HUD).
+  - Hold mouse button 5. Expected: the wheel appears; moving the mouse highlights a slice; letting go gives that
+    order to your squad.
+  - Look at one of your crew within a few metres and press F. Expected: a small menu with its name; each entry
+    works; Escape or walking away closes it.
+  - Type `/hh keys`. Expected: Rich HUD's settings open on the Hired Hands keys, and a rebind sticks after a reload.
+  - If you had a `Keys.txt`, expected: your keys carried over and the file is gone.
 
 ## Session 2: survival, meals and supplies (morale and wages will build on these)
 
@@ -89,6 +98,11 @@ to do and what should happen.
   - Give a squad's broker contracts on Ask, at a station with contracts.
   - Expected: it proposes a contract. After a yes, check the game's contract screen for the raised reward.
   - Expected: a delivery is handed in at the other station.
+- [ ] **Deal prompts and lists** (Rich HUD).
+  - With buying on Ask, wait for a proposal. Expected: it shows at the right with Yes, No and the time left; Enter
+    gives a cursor and a click answers it; the prompt goes when the deal closes or after 2 minutes.
+  - On a broker's crew screen, click **Lists...**. Expected: the window opens; typing filters the items; Add, +, −
+    and Remove change the list (check with `/hh want`).
 - [ ] **Chat from a client.**
   - Type `/hh broker`, `/hh want steel plate 500`, `/hh sell gold keep 100` and `/hh deal no`, while aiming at a
     base and while in a squad.

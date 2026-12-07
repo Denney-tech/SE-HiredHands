@@ -10,6 +10,8 @@ and the state table. This file covers how to work in the repo.
   reconciler, the crew screen's UI model). The harness compiles these files unchanged, so keep them free of
   `Sandbox`/`VRage` references.
 - `Data/Scripts/HiredHands/Game/`: everything that touches the game (session, server, client, screen).
+- `Data/Scripts/HiredHands/RichHud/`: Rich HUD Framework's client 1.3.0.0 (MIT), vendored unchanged. Never edit it;
+  update by copying a newer release over it. Our controls on it are in `Game/Client/Hud/` (DESIGN.md "Controls").
 - `Plugin/`: the server plugin (CometWorks server-plugin-template layout; read `Plugin/README.md`). It compiles the
   mod's `Core` sources unchanged, so `Core` stays C# 6 and game-free for both.
 - The bot data (`Data/AIBehavior_`, `Bots_`, `Characters_`, `ContainerTypes_HiredHands.sbc`) is generated: edit
@@ -83,7 +85,9 @@ Follow the global rule on running games first.
   done 2026-11-28: the Miner role and crew field jobs (DESIGN.md "Field jobs"). Phase 11 done 2026-11-28: survival
   like players (DESIGN.md "Survival"). Phase 12 done 2026-12-03: the Chef (DESIGN.md "Chef"). Phase 13 done 2026-12-05: the Farmer, with
   hunting and gathering on away teams (DESIGN.md "Farmer"). Phase 14 Broker done 2026-12-06: away teams and home duties
-  (DESIGN.md "Broker"). Next: release prep, the user's in-game test pass (TESTING.md), controls on Rich HUD Framework, then Phase 15 Wages (the plan); later, researched first: carrier fighters (the plan).
+  (DESIGN.md "Broker"). Release prep done 2026-12-06 (private repo Denney-tech/SE-HiredHands; publishing waits on the user). Controls
+  on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Next: the user's in-game test pass (TESTING.md), then Phase 15
+  Wages (the plan); later, researched first: carrier fighters (the plan).
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario
   its own faction tag: one world holds the whole run, and a reused tag silently fails `CreateFaction`.
@@ -96,5 +100,5 @@ Follow the global rule on running games first.
 - Crew looks (rolled models and vanilla skins, soft support for three Workshop character mods): DESIGN.md "Crew
   looks"; research in .claude/docs/crew-skins-research.md. `Run-Scenarios.ps1` loads those mods from Steam's
   workshop folder (download them with the steam-workshop MCP if missing); `CrewWearsSkins` needs them.
-- In-game settings editing is parked until mod-menu frameworks are researched. Before touching settings UI, read
-  .claude/docs/in-game-settings.md.
+- In-game settings editing is still parked: Rich HUD is now the mod's menu framework (2026-12-06), but a settings
+  page needs the user's go-ahead. Before touching settings UI, read .claude/docs/in-game-settings.md.

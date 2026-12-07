@@ -952,6 +952,41 @@ Research: .claude/docs/broker-research.md. Away teams, then home duties (orderin
     **Ordering** button (beside the Meal or Crop button) cycles their buying Off / Ask / Auto (`RosterView.Orderers`
     says who has it; `Rules.OrderProblem`); `/hh broker` doesn't reach them.
 
+## Controls on Rich HUD (mod; user decisions 2026-12-06)
+
+Chat commands and Ctrl+Alt keys still work; these controls are the easier way. They are drawn with DarkHelmet's Rich
+HUD Framework: the client 1.3.0.0 (MIT) is copied unchanged into `Data/Scripts/HiredHands/RichHud/`, and Rich HUD
+Master (Workshop 1965654081) is a required mod. Without it the controls don't start, and `SquadInput`, `Keys.txt` and
+chat work as before. The choices sit in `Core` (harness-checked); the game side (`Game/Client/Hud/`) only draws and
+sends requests the server already checks.
+
+- **Keys** (`HudControls`): a Rich HUD bind group, changed in Rich HUD's settings (F2, or `/hh keys`, which opens
+  the page). Defaults: the wheel on mouse button 5, the orders on Ctrl+Alt+F/H/A/R/M/G/E/B. The first time, the
+  defaults come from `Keys.txt` if the player had one, then that file is deleted; the binds live in `Binds.xml` in
+  the mod's local storage. While Rich HUD runs, `SquadInput` reads no keys.
+- **Command wheel** (`Core/WheelMenu`, `CommandWheel`): held on its key, ten slices (the eight orders, Disembark,
+  Stand down), picked by the way the mouse moves (Rich HUD's gesture input; the cursor is on, so the view stays
+  where the attack or mine order aims), given on release.
+- **Quick menu** (`Core/QuickMenu`, `QuickMenuBox`): Use (the game's control, F by default) on a character in the
+  middle of the view within 6 m sends `RequestKind.Interact`. A living character has no use action in vanilla
+  (`MyCharacter.IMyUseObject.SupportedActions` is None unless dead), so nothing else happens. The server answers
+  only for its faction's crew within reach (`ServerCore.Controls`), with a `CrewContact`: a squad member offers
+  Follow me, Wait here and Stand down; other crew Take into my squad when `Rules.JoinSquadProblem` allows; all open
+  the crew screen at their post. Escape, a pick or walking 6 m away closes it.
+- **Deal prompts** (`Core/DealPrompts`, `DealPanel`): on a `deal-offer` the server sends the proposal to the squad's
+  leader, or for crew at a base to the faction members who manage crew, and withdraws it when the deal closes
+  (declined, bought, sold, arranged, contract taken, ordered). The prompts sit at the screen's right edge with Yes
+  and No, the time left (2 minutes) and "Press Enter, then click": Rich HUD's cursor shows only when a mod asks, so
+  the mod asks while chat is open and a prompt waits. A click answers that crew member's deal alone
+  (`DealAnswer` with `CrewId`); `/hh deal` still answers the squad's or the oldest base deal.
+- **Item window** (`Core/ItemListModel`, `ItemWindow`): the crew screen's **Lists...** button on a broker (shown
+  only with Rich HUD) opens a window with the wish list and the sell list, a search over every public item
+  (display name or subtype, any case), at most 12 rows, and per row the stock with − and + (steps of 1, 10, 100,
+  1,000) and Add or Remove. A new wish starts at 10, a new sale at 0. Each change is sent as the chat command, naming
+  the item by subtype and type ("want SteelPlate Component keep 500") so exactly one item matches.
+- **Lint:** the vendored folder is marked `generated_code` in `.editorconfig`, so the style and quality analyzers
+  skip it; the whitelist (MDK01) still checks it.
+
 ## States (`Core/Reconciler.cs` is the table)
 
 | State | Faction member | Body | Assignment |
@@ -1025,7 +1060,9 @@ The user does all in-game testing. These gates run instead:
    text, `/hh broker`, lists and item names, haggling, deals and tips, amounts, contract categories and holders,
    tiers, the record and wire fields, `/hh deal`) (2026-12-06: 1832 checks), and home ordering (who orders what, fees,
    delays, amounts, wish stocks, meal ranking, the missing ingredient, the radio texts, the Ordering button, the
-   contract holding limit) (2026-12-06: 1875 checks).
+   contract holding limit) (2026-12-06: 1875 checks), and the controls on Rich HUD (the wheel's slices, the quick
+   menu by state and its requests, deal prompts replacing and lapsing, item list commands that parse back to one
+   item, search and steps, the new messages, the broker's Lists button) (2026-12-06: 1924 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`
@@ -1263,6 +1300,11 @@ The user does all in-game testing. These gates run instead:
 - home ordering in a real game: kit, meal and seed needs (the scenario orders the wish list), the chef's raw meat,
   ordering by the chef, quartermaster or Agronomist without a broker, a posted broker trading in person at a docked
   base, hostile stations left out, and a quartermaster treating when no medic is free;
+- the controls on Rich HUD (all of them are drawn, and the test server has no HUD): the wheel's look and gesture
+  feel, mouse button 5 and other binds, the `Keys.txt` carry-over, `/hh keys` opening Rich HUD's page, Use on crew
+  (the ray, the menu's place, closing it), the deal prompts and the cursor while chat is open, the item window
+  (search typing, steppers, the server's replies on every click), and Rich HUD Master's recent Workshop comments
+  (Steam rate-limited the check on 2026-12-06);
 - contracts appearing at stations;
 - placeholder adoption timing;
 - kicks on a listen server;

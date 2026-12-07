@@ -1,0 +1,8 @@
+namespace HiredHands.Core
+{
+	/// <summary>A crew member's deal closed (answered, declined, done or lapsed): its prompt goes.</summary>
+	public class DealClosed
+	{
+		public string CrewId = string.Empty;
+	}
+}

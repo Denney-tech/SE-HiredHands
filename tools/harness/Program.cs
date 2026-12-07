@@ -39,6 +39,7 @@ namespace HiredHands.Harness
             ChefChecks.Run();
             FarmerChecks.Run();
             BrokerChecks.Run();
+            ControlsChecks.Run();
             Console.WriteLine("{0} checks passed, {1} failed.", Check.Passes, Check.Failures);
             return Check.Failures;
         }

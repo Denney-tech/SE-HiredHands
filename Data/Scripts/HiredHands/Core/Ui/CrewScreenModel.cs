@@ -127,6 +127,13 @@ namespace HiredHands.Core.Ui
 
 		public bool CloseRequested { get; private set; }
 
+		/// <summary>Whether the item window (Rich HUD) can open: the broker's Lists button shows only then.</summary>
+		public bool ListsAvailable { get; set; }
+
+		/// <summary>The broker whose wish and sell lists the player asked to edit (the Lists button), once; the screen
+		/// takes it and opens the item window.</summary>
+		public CrewRecord ListsRequested { get; set; }
+
 		public bool IsPending
 		{
 			get { return m_pending; }
@@ -825,6 +832,13 @@ namespace HiredHands.Core.Ui
 				return Send(new Request { Kind = RequestKind.Broker, CrewId = r.Id, BlockId = View.BlockId, Name = words }, now);
 			}
 
+			if (SelectedIsBroker() && ListsAvailable && m_btnOrder.Contains(x, y))
+			{
+				if (TradeProblem() == null)
+					ListsRequested = r;
+				return null;
+			}
+
 			if (SelectedOrders() && m_btnOrder.Contains(x, y))
 			{
 				if (OrderProblem() != null)
@@ -1021,6 +1035,8 @@ namespace HiredHands.Core.Ui
 				Button(items, m_btnOre, "Crop: " + (string.IsNullOrEmpty(r.Crop) ? "balanced" : r.Crop), CropProblem() == null);
 			if (SelectedIsBroker())
 				Button(items, m_btnOre, "Trading: " + TradeLevel().ToString().ToLowerInvariant(), TradeProblem() == null);
+			if (SelectedIsBroker() && ListsAvailable)
+				Button(items, m_btnOrder, "Lists...", TradeProblem() == null);
 			if (SelectedOrders())
 				Button(items, m_btnOrder, "Ordering: " + TradeLevel().ToString().ToLowerInvariant(), OrderProblem() == null);
 			Button(items, m_btnRecall, "Recall", RecallProblem() == null);
@@ -1105,6 +1121,8 @@ namespace HiredHands.Core.Ui
 					return CropProblem() ?? "Click for the next crop: " + (NextCrop().Length == 0 ? "balanced" : NextCrop()) + ".";
 				if (SelectedIsBroker() && m_btnOre.Contains(m_cursorX, m_cursorY))
 					return TradeProblem() ?? TradeHint();
+				if (SelectedIsBroker() && ListsAvailable && m_btnOrder.Contains(m_cursorX, m_cursorY))
+					return TradeProblem() ?? "Opens the broker's wish list and sell list, to pick items and their stock.";
 				if (SelectedOrders() && m_btnOrder.Contains(m_cursorX, m_cursorY))
 					return OrderProblem() ?? OrderHint();
 				if (SelectedIsPilot() && m_btnMarker.Contains(m_cursorX, m_cursorY))

@@ -174,7 +174,16 @@ namespace HiredHands.Game.Server
 						return;
 					break;
 				case RequestKind.DealAnswer:
-					HandleDealAnswer(sender, faction, mayManage, identity, q.Flag);
+					if (!string.IsNullOrEmpty(q.CrewId) && r == null)
+					{
+						Reply(sender, "That deal has closed.");
+						return;
+					}
+
+					HandleDealAnswer(sender, faction, mayManage, identity, q.Flag, r);
+					return;
+				case RequestKind.Interact:
+					HandleInteract(sender, faction, mayManage, identity, q.BlockId);
 					return;
 				case RequestKind.SetWatch:
 				{
