@@ -97,19 +97,14 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>
-		/// <c>/hh deal yes|no</c>: passed to the plugin for every broker in the sender's squad; the one with a deal waiting
-		/// acts on it and says so. With no broker in the squad, a faction manager answers the oldest deal a crew member
-		/// at a base proposed (user, 2026-12-06: any faction manager). A clicked prompt names its crew member
-		/// (<paramref name="named"/>), and the answer goes to that one alone.
+		/// <c>/hh deal yes|no</c>: passed to the plugin for every broker in the sender's squad with a deal waiting. With
+		/// none, a faction manager answers the oldest deal a crew member at a base proposed (user, 2026-12-06: any faction
+		/// manager), and with no such deal the oldest open raise the sender may answer (Phase 15). A clicked prompt names
+		/// its crew member (<paramref name="named"/>), and the answer goes to that one's deal alone (a raise's prompt is
+		/// answered by <see cref="AnswerNamedRaise"/>).
 		/// </summary>
 		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord named)
 		{
-			if (named != null && m_raises.ContainsKey(named.Id))
-			{
-				AnswerNamedDeal(sender, faction, mayManage, identity, yes, named);
-				return;
-			}
-
 			if (!m_plugin.Handshake.Ready)
 			{
 				if (named == null && AnswerOldestRaise(sender, faction, mayManage, identity, yes))
@@ -124,11 +119,16 @@ namespace HiredHands.Game.Server
 				return;
 			}
 
-			var brokers = SquadOf(faction.FactionId, identity).Where(b => b.Role == CrewRole.Broker && b.IdentityId != 0).ToList();
+			// Only brokers in the squad with a deal waiting take the answer; with none, it may be for a base deal or a raise.
+			var brokers = SquadOf(faction.FactionId, identity).Where(b => b.Role == CrewRole.Broker && b.IdentityId != 0 && DealOpen(b.IdentityId)).ToList();
 			if (brokers.Count > 0)
 			{
 				foreach (var b in brokers)
+				{
+					m_openDeals.Remove(b.IdentityId);
 					m_plugin.AnswerDeal(b.IdentityId, yes);
+				}
+
 				return;
 			}
 
@@ -137,7 +137,7 @@ namespace HiredHands.Game.Server
 			foreach (var r in m_roster.ForFaction(faction.FactionId))
 			{
 				int at;
-				if (r.IdentityId != 0 && !r.InGroup && m_openDeals.TryGetValue(r.IdentityId, out at) && m_tick - at <= DealAnswerTicks && at < since)
+				if (r.IdentityId != 0 && !r.InGroup && mayManage && m_openDeals.TryGetValue(r.IdentityId, out at) && m_tick - at <= DealAnswerTicks && at < since)
 				{
 					oldest = r;
 					since = at;
@@ -148,13 +148,9 @@ namespace HiredHands.Game.Server
 				return;
 			if (oldest == null)
 			{
-				Reply(sender, "No broker is in your squad, and nobody at your bases is waiting for an answer.");
-				return;
-			}
-
-			if (!mayManage)
-			{
-				Reply(sender, "Only your faction's leaders answer for the crew at your bases.");
+				string none = mayManage ? "No broker is in your squad, and nobody at your bases is waiting for an answer."
+					: "Nobody in your squad is waiting for an answer; only your faction's leaders answer for the crew at your bases.";
+				Reply(sender, none);
 				return;
 			}
 
@@ -178,14 +174,36 @@ namespace HiredHands.Game.Server
 				return;
 			}
 
-			if (m_raises.ContainsKey(r.Id))
+			m_openDeals.Remove(r.IdentityId);
+			m_plugin.AnswerDeal(r.IdentityId, yes);
+		}
+
+		/// <summary>Whether a deal the crew member proposed is still waiting (proposed in the last 2 minutes, not closed).</summary>
+		private bool DealOpen(long identityId)
+		{
+			int at;
+			return m_openDeals.TryGetValue(identityId, out at) && m_tick - at <= DealAnswerTicks;
+		}
+
+		/// <summary>A clicked raise prompt's answer: the raise must still be open, and the sender may answer for the crew
+		/// member as for its deals.</summary>
+		private void AnswerNamedRaise(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord r)
+		{
+			int closes;
+			string p = null;
+			if (!m_raises.TryGetValue(r.Id, out closes) || m_tick >= closes)
+				p = "That raise has closed.";
+			else if (r.FactionId != faction.FactionId)
+				p = "That crew member isn't yours.";
+			else if (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage)
+				p = r.InGroup ? r.Name + " answers to the leader of their squad." : "Only your faction's leaders answer for the crew at your bases.";
+			if (p != null)
 			{
-				AnswerRaise(sender, r, yes);
+				Reply(sender, p);
 				return;
 			}
 
-			m_openDeals.Remove(r.IdentityId);
-			m_plugin.AnswerDeal(r.IdentityId, yes);
+			AnswerRaise(sender, r, yes);
 		}
 
 		/// <summary><c>/hh deal yes|no</c> with no deal waiting: the answer to the raise asked first that the sender may
@@ -197,7 +215,7 @@ namespace HiredHands.Game.Server
 			foreach (var kv in m_raises)
 			{
 				var r = m_roster.Get(kv.Key);
-				if (r == null || r.FactionId != faction.FactionId || (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage))
+				if (r == null || kv.Value <= m_tick || r.FactionId != faction.FactionId || (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage))
 					continue;
 				if (kv.Value < closes)
 				{

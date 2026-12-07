@@ -302,7 +302,7 @@ public static class OrderWatch
         long charge = (d.Unit * put) + d.Fee;
         MyBankingSystem.ChangeBalance(d.FactionId, -charge);
         MyBankingSystem.ChangeBalance(d.StationFactionId, charge);
-        ModLink.Book(d.OrdererId, LedgerCategory.Orders, -charge);
+        ModLink.Book(d.OrdererId, d.FactionId, LedgerCategory.Orders, -charge);
         if (left > 0)
             Return(d, left);
         ModLink.SendEvent(d.OrdererId, Procurement.DeliveredEvent, Procurement.DeliveredText(name, put, charge, d.StationName));

@@ -27,20 +27,24 @@ namespace HiredHands.Core
 		/// <summary>The routine day the ledger is on; -1 before the first payday.</summary>
 		public long Day { get; private set; } = -1;
 
-		/// <summary>The detail of a "ledger" event.</summary>
-		public static string EventDetail(LedgerCategory category, long amount)
+		/// <summary>The detail of a "ledger" event: the category, the amount and the faction whose account it moved.</summary>
+		public static string EventDetail(LedgerCategory category, long amount, long factionId)
 		{
-			return category + "|" + amount;
+			return category + "|" + amount + "|" + factionId;
 		}
 
-		/// <summary>Reads a "ledger" event's detail; false when it isn't one.</summary>
-		public static bool TryParse(string detail, out LedgerCategory category, out long amount)
+		/// <summary>Reads a "ledger" event's detail; false when it isn't one. <paramref name="factionId"/> is 0 when the
+		/// detail names none.</summary>
+		public static bool TryParse(string detail, out LedgerCategory category, out long amount, out long factionId)
 		{
 			category = LedgerCategory.Orders;
 			amount = 0;
+			factionId = 0;
 			var parts = (detail ?? string.Empty).Split('|');
-			return parts.Length == 2 && Enum.TryParse(parts[0], true, out category) && Enum.IsDefined(typeof(LedgerCategory), category)
-				&& long.TryParse(parts[1], out amount);
+			if ((parts.Length != 2 && parts.Length != 3) || !Enum.TryParse(parts[0], true, out category) || !Enum.IsDefined(typeof(LedgerCategory), category)
+				|| !long.TryParse(parts[1], out amount))
+				return false;
+			return parts.Length == 2 || long.TryParse(parts[2], out factionId);
 		}
 
 		/// <summary>Credits with a sign and thousands separators: "+2,000", "-150".</summary>
@@ -77,6 +81,14 @@ namespace HiredHands.Core
 
 			m_today.Clear();
 			Day = day;
+		}
+
+		/// <summary>Moves the ledger's day back to <paramref name="day"/> without a payday, keeping its sums: the routine
+		/// clock fell behind the saved day (a longer sun rotation), and the next payday is the next day boundary.</summary>
+		public void Rebase(long day)
+		{
+			if (day < Day)
+				Day = day;
 		}
 
 		/// <summary>The morning summary of yesterday, or null when nothing moved.</summary>

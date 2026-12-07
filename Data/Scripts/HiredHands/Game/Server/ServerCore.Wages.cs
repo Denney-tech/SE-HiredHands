@@ -74,6 +74,13 @@ namespace HiredHands.Game.Server
 			return faction != null && faction.TryGetBalanceInfo(out balance) ? balance : 0;
 		}
 
+		/// <summary>The crew id a "bought-own" receipt names (its fourth field), or empty.</summary>
+		private static string BoughtOwnCrewId(string detail)
+		{
+			var parts = (detail ?? string.Empty).Split('|');
+			return parts.Length >= 4 ? parts[3] : string.Empty;
+		}
+
 		/// <summary>The hire fee for an offer at <paramref name="price"/> (the whole price without wages).</summary>
 		private int HireFee(int price)
 		{
@@ -88,6 +95,8 @@ namespace HiredHands.Game.Server
 				m_ledger.Roll(today);
 			else if (today > m_ledger.Day)
 				NewDay(today);
+			else if (today < m_ledger.Day)
+				m_ledger.Rebase(today); // a longer sun rotation since the save: pay at the next boundary, not when the old count catches up
 
 			if (m_raises.Count == 0)
 				return;
@@ -100,7 +109,7 @@ namespace HiredHands.Game.Server
 				if (r != null)
 				{
 					r.RaiseAfterDay = today + 1;
-					SendDealClosed(r);
+					SendDealClosed(r, DealPrompts.RaiseKind);
 				}
 			}
 		}
@@ -165,9 +174,9 @@ namespace HiredHands.Game.Server
 			}
 
 			if (step.GivesNotice)
-				SayOrNotify(r, NoticeEvent, r.Name + " has given notice: unhappy with the job, they'll leave tomorrow unless things improve.");
+				SayOrNotify(r, NoticeEvent, r.Name + " has given notice: unhappy with the job, they'll leave tomorrow unless things improve.", true);
 			else if (step.Withdrawn)
-				SayOrNotify(r, StayingEvent, r.Name + " has taken back their notice.");
+				SayOrNotify(r, StayingEvent, r.Name + " has taken back their notice.", true);
 
 			AskForRaise(r, today);
 			Publish(r);
@@ -184,7 +193,7 @@ namespace HiredHands.Game.Server
 				return;
 			m_raises[r.Id] = m_tick + RaiseAnswerTicks;
 			string text = Promotion.AskText(next.Name, m_settings.WageOf(r.Role, r.Tier + 1), m_settings.WageOf(r.Role, r.Tier));
-			SendDealPrompt(r, text);
+			SendDealPrompt(r, text, DealPrompts.RaiseKind);
 			SayOrNotify(r, Promotion.AskEvent, r.Name + ": " + text + " Answer with the prompt or /hh deal yes|no.");
 		}
 
@@ -192,7 +201,7 @@ namespace HiredHands.Game.Server
 		private void AnswerRaise(ulong sender, CrewRecord r, bool yes)
 		{
 			m_raises.Remove(r.Id);
-			SendDealClosed(r);
+			SendDealClosed(r, DealPrompts.RaiseKind);
 			if (!yes)
 			{
 				r.RaiseAfterDay = Today() + Promotion.RetryDays;
@@ -217,7 +226,7 @@ namespace HiredHands.Game.Server
 		{
 			if (faction.Members.Count <= 1)
 				return;
-			SayOrNotify(r, QuittingEvent, r.Name + " has quit and left the faction.");
+			SayOrNotify(r, QuittingEvent, r.Name + " has quit and left the faction.", true);
 			m_raises.Remove(r.Id);
 			var body = r.CharacterId != 0 ? MyAPIGateway.Entities.GetEntityById(r.CharacterId) as IMyCharacter : null;
 			RemoveBody(body);
@@ -260,15 +269,16 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>A crew member's line for the event when it is deployed and work reports are on, else the plain
-		/// notice to the faction's online members.</summary>
-		private void SayOrNotify(CrewRecord r, string eventName, string notice)
+		/// notice to the faction's online members. <paramref name="alwaysNotify"/>: the notice goes out as well, because
+		/// the radio reaches only those near (notice and quitting must reach the faction's managers).</summary>
+		private void SayOrNotify(CrewRecord r, string eventName, string notice, bool alwaysNotify = false)
 		{
 			string text = r.State == CrewState.Deployed && RadioLines.IsOn(m_settings, RadioKind.WorkReport)
 				? m_radioLines.Line(Speaker(r), eventName, string.Empty, string.Empty, m_rng.NextDouble())
 				: null;
 			if (text != null)
 				SpeakAs(r, text);
-			else
+			if (text == null || alwaysNotify)
 				NotifyFaction(r.FactionId, notice);
 		}
 
@@ -285,16 +295,22 @@ namespace HiredHands.Game.Server
 		{
 			bool silent = e.EventName == Ledger.Event || e.EventName == MealEvent || e.EventName == BoughtOwnEvent;
 			var r = m_roster.FindByIdentity(e.IdentityId);
-			if (r == null)
-				return silent;
 			if (e.EventName == Ledger.Event)
 			{
+				// The faction comes with the amount: the crew member may be gone by now (a delivery after its death).
 				LedgerCategory category;
 				long amount;
-				if (Ledger.TryParse(e.Detail, out category, out amount))
-					m_ledger.Add(r.FactionId, category, amount);
+				long factionId;
+				if (Ledger.TryParse(e.Detail, out category, out amount, out factionId))
+					m_ledger.Add(factionId != 0 ? factionId : r != null ? r.FactionId : 0, category, amount);
 				return true;
 			}
+
+			// A receipt names its crew member: its identity may have changed (a recall) before the event was read.
+			if (e.EventName == BoughtOwnEvent)
+				r = m_roster.Get(BoughtOwnCrewId(e.Detail)) ?? r;
+			if (r == null)
+				return silent;
 
 			if (!m_settings.Wages)
 				return silent;
@@ -332,7 +348,7 @@ namespace HiredHands.Game.Server
 			return false;
 		}
 
-		/// <summary>"cost|item id|name": the crew member paid for something delivered to it; next-tier gear is noted.</summary>
+		/// <summary>"cost|item id|name|crew id": the crew member paid for something delivered to it; next-tier gear is noted.</summary>
 		private void BoughtOwn(CrewRecord r, string detail)
 		{
 			var parts = (detail ?? string.Empty).Split('|');
@@ -387,8 +403,7 @@ namespace HiredHands.Game.Server
 		/// <summary>The crew screen's ledger and memorial pages.</summary>
 		private void AddWageLines(RosterView view, IMyFaction faction)
 		{
-			if (m_settings.Wages)
-				view.LedgerLines.AddRange(m_ledger.Lines(faction.FactionId));
+			view.LedgerLines.AddRange(m_ledger.Lines(faction.FactionId));
 			long today = Today();
 			foreach (var f in m_memorial.Of(faction.FactionId))
 				view.MemorialLines.Add(Memorial.Line(f, today));
@@ -397,12 +412,6 @@ namespace HiredHands.Game.Server
 		/// <summary><c>/hh ledger</c>: today's and yesterday's sums, the wages and what is owed.</summary>
 		private void SendLedger(ulong sender, IMyFaction faction)
 		{
-			if (!m_settings.Wages)
-			{
-				Reply(sender, "Wages are off in this world (Settings.xml Wages).");
-				return;
-			}
-
 			long wages = 0;
 			long owed = 0;
 			foreach (var r in m_roster.ForFaction(faction.FactionId))
@@ -414,7 +423,10 @@ namespace HiredHands.Game.Server
 			var sb = new System.Text.StringBuilder("Crew ledger for " + faction.Tag + ":");
 			foreach (string line in m_ledger.Lines(faction.FactionId))
 				sb.Append('\n').Append(line);
-			sb.Append("\nWages: ").Append(Ledger.Credits(wages).TrimStart('+')).Append(" SC a day; owed ").Append(Ledger.Credits(owed).TrimStart('+')).Append(" SC.");
+			if (m_settings.Wages)
+				sb.Append("\nWages: ").Append(Ledger.Credits(wages).TrimStart('+')).Append(" SC a day; owed ").Append(Ledger.Credits(owed).TrimStart('+')).Append(" SC.");
+			else
+				sb.Append("\nWages are off in this world (Settings.xml Wages).");
 			Reply(sender, sb.ToString());
 		}
 	}

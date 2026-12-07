@@ -21,6 +21,7 @@ namespace HiredHands.Harness
             Moods();
             Stored();
             Screen();
+            Prompts();
         }
 
         private static void Screen()
@@ -79,6 +80,13 @@ namespace HiredHands.Harness
             custom.HireFeePercent = 101;
             custom.Validate(new List<string>());
             Check.Equal(50, custom.HireFeePercent, "a hire fee over 100% is put back");
+            Check.That(Payroll.FeePercent(true, 50) == 50 && Payroll.FeePercent(false, 50) == 100 && Payroll.FeePercent(true, 150) == 100, "the fee rule an offer is posted under");
+            var offer = new Offer { ContractId = 5, StationId = 6, StationName = "S", Name = "N", Price = 15000, Role = CrewRole.Security, TierName = "Guard", FeePercent = 50 };
+            string row = Offer.WriteAll(new[] { offer });
+            Check.Equal(50, Offer.ReadAll(row).Single().FeePercent, "an offer keeps its fee rule");
+            string oldRow = string.Join("\t", row.TrimEnd('\n').Split('\t').Take(9)) + "\n";
+            var oldOffer = Offer.ReadAll(oldRow);
+            Check.That(oldOffer.Count == 1 && oldOffer[0].FeePercent == 100 && oldOffer[0].Price == 15000, "an offer saved before wages was posted at the whole price");
         }
 
         private static void Feelings()
@@ -88,6 +96,7 @@ namespace HiredHands.Harness
             Check.Equal(56, Morale.Daily(60, 1, true, true), "a day owed: 60 - 6 + 2");
             Check.Equal(38, Morale.Daily(60, 9, true, false), "many days owed cost at most 20, no bed 2 more");
             Check.Equal(64, Morale.Daily(60, 0, false, false), "reserve crew have no bed to miss");
+            Check.Equal(40, Morale.Daily(60, int.MaxValue, false, false), "a huge debt still costs at most 20");
             Check.Equal(89, Morale.Daily(90, 0, true, false), "high morale drifts back a little: 90 - 3 + 4 - 2");
             Check.Equal(100, Morale.Change(98, 10), "morale stops at 100");
             Check.Equal(0, Morale.Change(3, -10), "and at 0");
@@ -172,9 +181,19 @@ namespace HiredHands.Harness
             Check.That(l.Summary(7) == null, "after a gap, yesterday is empty");
             LedgerCategory c;
             long amount;
-            Check.That(Ledger.TryParse(Ledger.EventDetail(LedgerCategory.Contracts, -500), out c, out amount) && c == LedgerCategory.Contracts && amount == -500,
-                "the plugin's ledger event reads back");
-            Check.That(!Ledger.TryParse("Bogus|5", out c, out amount) && !Ledger.TryParse("Wages|x", out c, out amount), "a bad one doesn't");
+            long faction;
+            Check.That(Ledger.TryParse(Ledger.EventDetail(LedgerCategory.Contracts, -500, 42), out c, out amount, out faction) && c == LedgerCategory.Contracts && amount == -500 && faction == 42,
+                "the plugin's ledger event reads back, with its faction");
+            Check.That(Ledger.TryParse("Sold|300", out c, out amount, out faction) && amount == 300 && faction == 0, "an event without a faction still reads");
+            Check.That(!Ledger.TryParse("Bogus|5", out c, out amount, out faction) && !Ledger.TryParse("Wages|x", out c, out amount, out faction)
+                && !Ledger.TryParse("Wages|5|x", out c, out amount, out faction), "a bad one doesn't");
+            var longer = new Ledger();
+            longer.Roll(10);
+            longer.Add(7, LedgerCategory.Wages, -150);
+            longer.Rebase(6);
+            Check.That(longer.Day == 6 && longer.Sum(7, LedgerCategory.Wages, false) == -150, "a longer day moves the ledger back and keeps today's sums");
+            longer.Rebase(8);
+            Check.Equal(6L, longer.Day, "but never forward");
             Check.That(l.Lines(7).Count == 7 && l.Lines(7).Last().StartsWith("Net:"), "/hh ledger lists every category and the net");
             Check.Equal("+2,000", Ledger.Credits(2000), "credits with a sign");
         }
@@ -218,6 +237,22 @@ namespace HiredHands.Harness
             }
 
             Check.That(grumbles > 60 && grumbles < 75, "an unhappy one grumbles two times in three");
+
+            var talk = new RadioConversation { Name = "Moan" };
+            talk.Parts.Add(new RadioConversationPart());
+            talk.Parts.Add(new RadioConversationPart());
+            talk.Lines.Add(new RadioLineEntry { Part = 1, Mood = Morale.Unhappy, Text = "Still no pay." });
+            talk.Lines.Add(new RadioLineEntry { Part = 2, Text = "Hang in there." });
+            var talks = new RadioCatalog();
+            var tfile = new RadioLineFile();
+            tfile.Conversations.Add(talk);
+            talks.Add(tfile, "test", new List<string>());
+            happy.Name = "Hap";
+            sad.Name = "Sad";
+            var script = talks.Converse(new List<RadioSpeaker> { happy, sad }, 0, 0);
+            Check.That(script != null && script[0].Speaker == 1, "a part with an unhappy line goes to the unhappy speaker");
+            Check.That(talks.Converse(new List<RadioSpeaker> { happy, new RadioSpeaker { Name = "Hap2", Role = CrewRole.Engineer, Mood = Morale.Content } }, 0, 0) == null,
+                "with nobody unhappy, it isn't held");
         }
 
         private static void Stored()
@@ -246,6 +281,27 @@ namespace HiredHands.Harness
             Check.That(!off.Wages && off.Balance == 0 && off.Upgrade.Length == 0 && off.CookSpeedPercent == 100, "wages off: no pay, no shopping, no speed change");
             Check.Equal(29, (int)RequestKind.Ledger, "/hh ledger is request 29");
             Check.That(MessageCodec.Decode(MessageCodec.EncodeRequest(new Request { Kind = RequestKind.Ledger })) is Request q && q.Kind == RequestKind.Ledger, "and it travels");
+        }
+
+        private static void Prompts()
+        {
+            var prompts = new DealPrompts();
+            prompts.Add("b", "Bea", "Buy 5 medkits?", 0);
+            prompts.Add("b", "Bea", "Promotion?", 1, DealPrompts.RaiseKind);
+            Check.Equal(2, prompts.Open.Count, "a deal and a raise from one crew member stand side by side");
+            prompts.Add("b", "Bea", "Buy 6 medkits?", 2);
+            Check.That(prompts.Open.Count == 2 && prompts.Open.Any(p => p.Kind.Length == 0 && p.Text == "Buy 6 medkits?"), "a new deal replaces only the old deal");
+            var raise = prompts.Open.Single(p => p.Kind == DealPrompts.RaiseKind);
+            var answer = DealPrompts.Answer(raise, true);
+            Check.That(answer.CrewId == "b" && answer.Name == DealPrompts.RaiseKind && answer.Flag, "a raise's answer says it is for the raise");
+            Check.Equal(string.Empty, DealPrompts.Answer(prompts.Open.Single(p => p.Kind.Length == 0), false).Name, "a deal's answer names no kind");
+            Check.That(prompts.Close("b") && prompts.Open.Count == 1 && prompts.Open[0].Kind == DealPrompts.RaiseKind, "closing the deal leaves the raise");
+            Check.That(prompts.Close("b", DealPrompts.RaiseKind) && prompts.Open.Count == 0, "and the raise closes by its kind");
+            var sent = (DealPrompt)MessageCodec.Decode(MessageCodec.EncodeDeal("b", "Bea", "Promotion?", DealPrompts.RaiseKind));
+            var closed = (DealClosed)MessageCodec.Decode(MessageCodec.EncodeDealClosed("b", DealPrompts.RaiseKind));
+            Check.That(sent.Kind == DealPrompts.RaiseKind && sent.Text == "Promotion?" && closed.Kind == DealPrompts.RaiseKind && closed.CrewId == "b", "the kind travels to the client");
+            var plain = (DealPrompt)MessageCodec.Decode(MessageCodec.EncodeDeal("b", "Bea", "Buy?"));
+            Check.Equal(string.Empty, plain.Kind, "a deal travels without one");
         }
     }
 }

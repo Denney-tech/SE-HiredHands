@@ -40,12 +40,12 @@ public static class ModLink
         MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.Event(identityId, eventName, detail, listener));
     }
 
-    /// <summary>An amount for the faction's ledger (Phase 15), credited to the crew member's faction by the mod; costs
-    /// are negative.</summary>
-    public static void Book(long identityId, LedgerCategory category, long amount)
+    /// <summary>An amount for the faction's ledger (Phase 15), from the faction's own account; costs are negative. The
+    /// faction is named, so it is booked even when the crew member is gone by the time the mod reads it.</summary>
+    public static void Book(long identityId, long factionId, LedgerCategory category, long amount)
     {
         if (amount != 0)
-            SendEvent(identityId, Ledger.Event, Ledger.EventDetail(category, amount));
+            SendEvent(identityId, Ledger.Event, Ledger.EventDetail(category, amount, factionId));
     }
 
     /// <summary>A crew body's levels, for its record (every 30 s, when the mod asks, and as the body goes).</summary>

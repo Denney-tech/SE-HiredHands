@@ -259,7 +259,7 @@ namespace HiredHands.Core
 				case Need.Energy: return FieldRules.LowPowerEvent;
 				case Need.Oxygen: return "low-oxygen";
 				case Need.Hydrogen: return "low-hydrogen";
-				case Need.Food: return "hungry";
+				case Need.Food: return HungryEvent;
 				case Need.Radiation: return "irradiated";
 				default: return string.Empty;
 			}

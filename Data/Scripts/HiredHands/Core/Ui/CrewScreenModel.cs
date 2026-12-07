@@ -782,7 +782,7 @@ namespace HiredHands.Core.Ui
 			if (m_btnRefresh.Contains(x, y) && View != null)
 				return Send(new Request { Kind = RequestKind.RosterQuery, BlockId = View.BlockId }, now);
 
-			if (View != null && View.Wages && m_btnLedger.Contains(x, y))
+			if (View != null && m_btnLedger.Contains(x, y))
 			{
 				LedgerRequested = true;
 				return null;
@@ -1019,7 +1019,7 @@ namespace HiredHands.Core.Ui
 			Text(items, m_messageRect, CurrentHint(), SmallScale, m_messageIsWarning ? WarnText : DimText, TextAlign.Left);
 			Button(items, m_btnRefresh, "Refresh", View != null && !m_pending);
 			Button(items, m_btnClose, "Close", true);
-			if (View != null && View.Wages)
+			if (View != null)
 				Button(items, m_btnLedger, "Ledger", true);
 			if (View != null)
 				Button(items, m_btnMemorial, "Memorial (" + View.MemorialLines.Count + ")", View.MemorialLines.Count > 0);

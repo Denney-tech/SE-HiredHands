@@ -332,6 +332,8 @@ namespace HiredHands.Game.Server
 				long identity = TextCodec.ReadLong(f, 1);
 				if (f[0] == TestHooks.NewDayTag)
 				{
+					if (m_ledger.Day < 0)
+						m_ledger.Roll(Today());
 					Log.Info("Hook: new day " + (m_ledger.Day + 1) + ".");
 					NewDay(m_ledger.Day + 1);
 					return;

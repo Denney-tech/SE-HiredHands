@@ -82,7 +82,8 @@ to do and what should happen.
 
 - [ ] **Broker at home, Ask.**
   - Post a broker at a store block on a base and turn its buying to Ask on the Trading button.
-  - Empty the medkits from cargo.
+  - Give it a wish with `/hh want medkit 5` (with wages on, bases no longer order crew kits, so empty cargo alone
+    proposes nothing).
   - Expected: it proposes an order on the radio. Answer `/hh deal yes`.
   - Expected: the faction pays only when the goods appear in cargo, and the amount matches the proposal.
 - [ ] **Base ordering without a broker.**

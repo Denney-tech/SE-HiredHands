@@ -91,12 +91,25 @@ namespace HiredHands.Game.Server
 			if (!m_started)
 				return;
 			var cs = MyAPIGateway.ContractSystem;
+			int rule = Payroll.FeePercent(settings.Wages, settings.HireFeePercent);
+			int withdrawn = 0;
 			for (int i = m_offers.Count - 1; i >= 0; i--)
 			{
 				var state = cs.GetContractState(m_offers[i].ContractId);
 				if (state != MyCustomContractStateEnum.Inactive)
+				{
 					m_offers.RemoveAt(i);
+				}
+				else if (m_offers[i].FeePercent != rule && cs.RemoveContract(m_offers[i].ContractId))
+				{
+					// Posted under another fee rule (before wages, or with another HireFeePercent): a new offer replaces it.
+					m_offers.RemoveAt(i);
+					withdrawn++;
+				}
 			}
+
+			if (withdrawn > 0)
+				Log.Info("Withdrew " + withdrawn + " hiring offers posted under another fee rule.");
 
 			if (settings.OffersPerStation <= 0)
 				return;
@@ -151,6 +164,7 @@ namespace HiredHands.Game.Server
 				Role = role,
 				Tier = tierIndex,
 				TierName = tier.Name,
+				FeePercent = Payroll.FeePercent(settings.Wages, settings.HireFeePercent),
 			};
 			var contract = new MyContractCustom(m_contractDef, 0, 0, offer.Price, 0, offer.Title(), offer.Description(), 0, 0, null);
 			var result = MyAPIGateway.ContractSystem.AddContract(contract, station.Id);

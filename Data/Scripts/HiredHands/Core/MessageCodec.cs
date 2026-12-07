@@ -111,18 +111,18 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>A deal a crew member proposed, for the player who may answer it (its <c>Until</c> is set on arrival).</summary>
-		public static string EncodeDeal(string crewId, string name, string text)
+		public static string EncodeDeal(string crewId, string name, string text, string kind = "")
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).End();
+			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).Add(kind ?? string.Empty).End();
 			return sb.ToString();
 		}
 
 		/// <summary>The crew member's deal closed: take its prompt away.</summary>
-		public static string EncodeDealClosed(string crewId)
+		public static string EncodeDealClosed(string crewId, string kind = "")
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).End();
+			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).Add(kind ?? string.Empty).End();
 			return sb.ToString();
 		}
 
@@ -246,9 +246,9 @@ namespace HiredHands.Core
 						PostId = TextCodec.ReadLong(head, 6),
 					};
 				case DealTag:
-					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3) };
+					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3), Kind = TextCodec.Field(head, 4) };
 				case DealClosedTag:
-					return new DealClosed { CrewId = TextCodec.Field(head, 1) };
+					return new DealClosed { CrewId = TextCodec.Field(head, 1), Kind = TextCodec.Field(head, 2) };
 				case WeldOrdersTag:
 				{
 					var ids = new HashSet<long>();

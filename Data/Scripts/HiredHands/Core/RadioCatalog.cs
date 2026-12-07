@@ -411,6 +411,18 @@ namespace HiredHands.Core
 			return list;
 		}
 
+		/// <summary>Whether every line of the part that has a mood is in the speaker's mood.</summary>
+		private static bool MoodFits(RadioConversation c, int part, RadioSpeaker speaker)
+		{
+			foreach (var l in c.Lines)
+			{
+				if (l.Part == part && l.Mood.Length > 0 && !Same(l.Mood, speaker.Mood))
+					return false;
+			}
+
+			return true;
+		}
+
 		/// <summary>One distinct speaker per part, trying speakers from <paramref name="start"/> on; null if a part
 		/// finds nobody.</summary>
 		private int[] Cast(RadioConversation c, List<RadioSpeaker> speakers, int start)
@@ -425,7 +437,7 @@ namespace HiredHands.Core
 				for (int n = 0; n < speakers.Count; n++)
 				{
 					int i = (start + n) % speakers.Count;
-					if (!used[i] && MayTake(c.Parts[p], speakers[i]))
+					if (!used[i] && MayTake(c.Parts[p], speakers[i]) && MoodFits(c, p + 1, speakers[i]))
 					{
 						cast[p] = i;
 						used[i] = true;

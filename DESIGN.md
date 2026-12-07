@@ -960,46 +960,54 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
 - **Pay** (`Core/Payroll`): hiring costs `HireFeePercent` (50) of the offer's price; each tier's `Wage` (-1: 1% of
   its price; Guard 150, Elite 1,000 SC a day) is paid from the faction's account (`IMyFaction.RequestChangeBalance`)
   at the start of each routine day (`Payroll.DayIndex`: the sun rotation from the world's start; the ledger keeps the
-  last payday, state line "W"). Owed wages go first, all of them, then the day's, longest-serving first; what the
-  account can't cover is owed (record fields 53-54, `Balance` and `Owed`). The server logs "Payday for TAG: ...".
+  last payday, state line "W"; a longer sun rotation since the save moves it back, so the next boundary pays). Owed
+  wages are paid only on paydays: first, all of them, then the day's, longest-serving first; what the account can't
+  cover is owed (record fields 53-54, `Balance` and `Owed`). The server logs "Payday for TAG: ...". Open hiring offers
+  remember the fee rule they were posted under (`Offer.FeePercent`); the top-up withdraws and reposts those posted under
+  another (offers from before wages).
 - **Morale** (`Core/Morale`, record field 55, 60 for new and old crew): each day's end drifts it a tenth of the way
   back to 60, then +4 paid in full or -6 per day owed (at most -20), and for crew on a grid +2 with a bed of their own
   or -2 without. Events: a cooked meal (one a loaded recipe makes) +2, a ration 0, a drink or snack on a break +2 (two
   a day), hungry or starving -4 (once a day), a target down +3 (two a day), a crewmate's death -10 in the same squad
   or grid, -4 elsewhere, a raise +10, refused -8. The plugin says what was eaten ("meal": cooked, ration or treat).
   Moods: content at 70+, unhappy under 30; lines with `Mood="content"` or `"unhappy"` are used only in that mood, and
-  twice as often as plain ones. Work speed: the chef's cooking, the farmer's growth and the broker's haggling move up
+  twice as often as plain ones; a conversation part with mood lines is cast only to a speaker in that mood. Work speed: the chef's cooking, the farmer's growth and the broker's haggling move up
   to 10% either way (`Morale.WorkPercent`: 100 at 60, 110 at 100, 90 at 0; the tools' own speeds are the game's).
 - **Quitting** (`Morale.Quitting`, fields 56-57): three days in a row ending under 25 and the crew member gives notice
   ("giving-notice"); still under 25 at the next, it quits ("quitting": the body goes, it leaves the faction, what is
-  owed is forgotten); a better day takes the notice back ("staying"). A faction's last member never quits.
+  owed is forgotten); a better day takes the notice back ("staying"). Notice, staying and quitting always reach the faction as a
+  notice too, not only on the radio. A faction's last member never quits.
 - **Experience and promotion** (`Core/Promotion`, fields 58-60): +1 day for each day's end assigned to a grid, +0.1
   for notable work (fights won, repairs, cooking, harvests, trades and the like; at most +0.5 a day). Tier 2 needs
   10 days, tier 3 40 (`ExperienceDays`, -1: those defaults). From halfway there, crew whose next tier carries better
   gear (its tool, field tool or the weapons of its loadout, `Loadouts.Weapons`; suits come with the tier) buy it
   (`Assignment.Upgrade`; the record's `Gear` ticks it off). With experience and gear, at a day's end it asks: a deal
-  prompt and "raise-asked" to whoever answers its deals; `/hh deal yes|no` answers it when no broker deal waits. Yes:
+  prompt of its own kind (`DealPrompts.RaiseKind`, so a broker's trade and raise prompts stand side by side and a click
+  answers only its own) and "raise-asked" to whoever answers its deals; `/hh deal yes|no` answers it when no deal
+  the sender may answer waits (brokers in the squad with a deal open, else a base deal for a manager). Yes:
   the next tier, its wage, +10 morale, its suit from the next deployment ("promoted"). No: -8 and it asks again in 3
   days ("raise-refused"); unanswered within 2 minutes, it asks the next day.
 - **Own money** (`Crew/PurseWatch`, assignment fields 62-64: `Wages`, `Balance`, `Upgrade`): every 30 s a crew
-  member at its post (not out with a squad or escort) orders, from the nearest station of an NPC faction not hostile
+  member, at its post or out with a squad (a Mercenary is never posted), orders, from the nearest station of an NPC faction not hostile
   to it at or under cost, one thing at a time: what its kit lacks that its base's stores have none of, then its
   upgrade gear, then, when it isn't saving for gear and carries none, two drinks or snacks (`Morale.TreatSubtypes`:
   Clang Cola, Cosmic Coffee, Fruit Pastry) with at most a quarter of its balance. The fee is the non-broker one
   (double); the goods go into its own pack after the delivery delay, the station is paid on arrival and the mod
-  takes the cost from its balance ("bought-own" "cost|item|name"); undelivered goods go back unpaid. It has a treat
+  takes the cost from its balance ("bought-own" "cost|item|name|crew id", found by crew id); undelivered goods go back
+  unpaid. Kit meals it can eat whole at the food threshold come first. It spends its published balance less what it
+  was charged since (until the debit arrives), and pays on delivery only what that covers. It has a treat
   on free time (Lounge) at most every 15 minutes. With wages on, base orderers no longer order crew kits.
-- **Ledger** (`Core/Ledger`, state lines "L"): today's and yesterday's sums per faction: wages, hiring, orders (base
+- **Ledger** (`Core/Ledger`, state lines "L"; kept with wages off too): today's and yesterday's sums per faction: wages, hiring, orders (base
   deliveries), bought and sold (brokers' trades), contracts (deposits and rewards through a broker's account); the
-  plugin reports its amounts as "ledger" events. Each morning a broker, else a quartermaster, else the
+  plugin reports its amounts as "ledger" events naming the faction (the crew member may be gone when it is read). Each morning a broker, else a quartermaster, else the
   longest-serving deployed crew member radios yesterday's summary ("ledger-summary"; nobody deployed: a notice).
   `/hh ledger` (`RequestKind.Ledger` 29) and the crew screen's **Ledger** button show both days.
 - **Memorial** (`Core/Memorial`, state lines "R", the newest 50 a faction): name, tier and role, day and grid of each
   crew member killed. A crewmate near the death says "crew-lost"; for 5 days three in ten single banter lines
   remember one of the recent dead ("remember"). The crew screen's **Memorial** button lists them.
 - **Crew screen**: with wages on, the detail line shows morale, pay, balance, what is owed and experience against the
-  next tier (`CrewScreenModel.WageLine`); Ledger and Memorial open Rich HUD text windows (`TextWindow`), or print to
-  chat without Rich HUD.
+  next tier (`CrewScreenModel.WageLine`); Ledger and Memorial open a Rich HUD text window in pages of 15 lines
+  (`TextWindow`), or print to chat without Rich HUD.
 - **Scenarios:** `WagesPayday` (paid, owed, owed paid first, `/hh ledger`; the scenario hook's "newday" starts a day)
   and `CrewBuysOwnKit` (a medkit, then the upgrade welder, then coffee, into its pack, the station paid).
 

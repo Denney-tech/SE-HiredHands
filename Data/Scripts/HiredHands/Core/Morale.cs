@@ -108,7 +108,7 @@ namespace HiredHands.Core
 		{
 			int drift = (int)Math.Round((Start - morale) * DriftPercent / 100.0);
 			int m = morale + drift;
-			m += owedDays <= 0 ? Paid : Math.Max(MaxUnpaid, UnpaidPerDay * owedDays);
+			m += owedDays <= 0 ? Paid : (int)Math.Max(MaxUnpaid, (long)UnpaidPerDay * owedDays);
 			if (assigned)
 				m += hasBed ? OwnBed : NoBed;
 			return Clamp(m);

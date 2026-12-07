@@ -137,14 +137,15 @@ namespace HiredHands.Game.Client.Hud
 		{
 			if (!Ready || p == null)
 				return false;
-			m_prompts.Add(p.CrewId, p.Name, p.Text, now);
-			MyAPIGateway.Utilities.ShowNotification(p.Name + " asks about a deal: press Enter to answer.", 5000);
+			m_prompts.Add(p.CrewId, p.Name, p.Text, now, p.Kind);
+			string about = p.Kind == DealPrompts.RaiseKind ? "promotion" : "a deal";
+			MyAPIGateway.Utilities.ShowNotification(p.Name + " asks about " + about + ": press Enter to answer.", 5000);
 			return true;
 		}
 
-		public void OnDealClosed(string crewId)
+		public void OnDealClosed(string crewId, string kind)
 		{
-			m_prompts.Close(crewId);
+			m_prompts.Close(crewId, kind);
 		}
 
 		/// <summary>Opens the broker's item window (the crew screen's Lists button).</summary>
@@ -327,7 +328,7 @@ namespace HiredHands.Game.Client.Hud
 
 		private void OnAnswered(DealPrompt p, bool yes)
 		{
-			m_prompts.Close(p.CrewId);
+			m_prompts.Close(p.CrewId, p.Kind);
 			ClientCore.Send(DealPrompts.Answer(p, yes));
 		}
 	}

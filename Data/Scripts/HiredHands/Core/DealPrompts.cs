@@ -8,7 +8,7 @@ namespace HiredHands.Core
 	/// The deals waiting on the player (user, 2026-12-06: answered by clicking on the prompt). The server sends each
 	/// proposal to whoever may answer it and withdraws it when the deal closes; a prompt also lapses when the crew
 	/// member stops waiting (<see cref="AnswerSeconds"/>, the plugin's 2 minutes). A new proposal from the same crew
-	/// member replaces its old one.
+	/// member replaces its old one of the same kind: a deal and a raise from one crew member show side by side.
 	/// </summary>
 	public class DealPrompts
 	{
@@ -17,6 +17,9 @@ namespace HiredHands.Core
 
 		/// <summary>The most shown at once; older ones give way.</summary>
 		public const int MaxShown = 4;
+
+		/// <summary>The kind of a raise's prompt (<see cref="DealPrompt.Kind"/>).</summary>
+		public const string RaiseKind = "raise";
 
 		private readonly List<DealPrompt> m_open = new List<DealPrompt>();
 
@@ -29,7 +32,7 @@ namespace HiredHands.Core
 		/// <summary>The answer to send: yes or no to that crew member's deal.</summary>
 		public static Request Answer(DealPrompt p, bool yes)
 		{
-			return new Request { Kind = RequestKind.DealAnswer, CrewId = p != null ? p.CrewId : string.Empty, Flag = yes };
+			return new Request { Kind = RequestKind.DealAnswer, CrewId = p != null ? p.CrewId : string.Empty, Name = p != null ? p.Kind ?? string.Empty : string.Empty, Flag = yes };
 		}
 
 		/// <summary>"1:45" left.</summary>
@@ -39,20 +42,21 @@ namespace HiredHands.Core
 			return (s / 60).ToString(CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
 		}
 
-		public void Add(string crewId, string name, string text, float now)
+		public void Add(string crewId, string name, string text, float now, string kind = "")
 		{
 			if (string.IsNullOrEmpty(crewId))
 				return;
-			Close(crewId);
-			m_open.Add(new DealPrompt { CrewId = crewId, Name = name ?? string.Empty, Text = text ?? string.Empty, Until = now + AnswerSeconds });
+			Close(crewId, kind);
+			m_open.Add(new DealPrompt { CrewId = crewId, Name = name ?? string.Empty, Text = text ?? string.Empty, Kind = kind ?? string.Empty, Until = now + AnswerSeconds });
 			while (m_open.Count > MaxShown)
 				m_open.RemoveAt(0);
 		}
 
-		/// <summary>Takes the crew member's prompt away; whether there was one.</summary>
-		public bool Close(string crewId)
+		/// <summary>Takes the crew member's prompt of that kind away; whether there was one.</summary>
+		public bool Close(string crewId, string kind = "")
 		{
-			return m_open.RemoveAll(p => p.CrewId == crewId) > 0;
+			string k = kind ?? string.Empty;
+			return m_open.RemoveAll(p => p.CrewId == crewId && p.Kind == k) > 0;
 		}
 
 		/// <summary>Drops the prompts that lapsed; whether any did.</summary>

@@ -171,7 +171,7 @@ are offered.
    the faction's memorial (the crew screen's **Memorial** button), and their crewmates miss them for a while.
 11. **Wages.** Hiring costs half the offer's price; after that each crew member is paid 1 % of their tier's price a
    day (a Guard 150 SC, an Elite 1,000 SC) from your **faction's** account at the start of each day (the world's
-   sun rotation, 2 hours by default). What the account can't pay is owed and paid first when money comes in.
+   sun rotation, 2 hours by default). What the account can't pay is owed, and paid first at the next payday the account can cover it.
    - **Morale** rises with pay on time, a bed of their own, cooked meals, a drink on a break and won fights, and falls
      with missed pay, hunger and crewmates' deaths. Content crew work up to 10 % faster (cooking, growing, haggling)
      and joke on the radio; unhappy crew grumble, work slower and, after three bad days, give notice and leave the

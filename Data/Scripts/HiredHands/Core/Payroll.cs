@@ -7,7 +7,7 @@ namespace HiredHands.Core
 	/// Wages (Phase 15; user, 2026-12-07). With wages on, hiring costs <see cref="Settings.HireFeePercent"/> of the
 	/// offer's price, and each crew member is paid its tier's daily wage (1% of the tier's price unless set) from the
 	/// faction's account at the start of each routine day (the world's sun rotation). What the account can't cover is
-	/// owed and paid first when money comes in.
+	/// owed and paid first at the next payday the account can cover it.
 	/// </summary>
 	public static class Payroll
 	{
@@ -38,6 +38,12 @@ namespace HiredHands.Core
 				return Math.Max(0, price);
 			long fee = (long)Math.Round((long)price * Math.Max(0, Math.Min(100, feePercent)) / 10000.0) * 100L;
 			return (int)Math.Max(0, Math.Min(int.MaxValue, fee));
+		}
+
+		/// <summary>The fee rule in force: the share of an offer's price that hiring costs (100 without wages).</summary>
+		public static int FeePercent(bool wages, int feePercent)
+		{
+			return wages ? Math.Max(0, Math.Min(100, feePercent)) : 100;
 		}
 
 		/// <summary>The days of pay <paramref name="owed"/> stands for (rounded up; 0 when nothing is owed).</summary>
