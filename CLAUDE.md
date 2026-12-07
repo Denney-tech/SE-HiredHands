@@ -62,6 +62,9 @@ Follow the global rule on running games first.
 - Server code validates every client request with `Core/Rules`, never trusting the client's view.
 - Never kick a faction's last member or an identity the roster doesn't own (`FactionOps.Kick`).
 - In code and text, "Mercenary" means only the combat-squad role. Everything else is "crew" or "crew member".
+- **Git:** work on a branch and open a pull request into `main` (user, 2026-12-07); the user merges. `main` has no
+  protection yet: GitHub's free plan protects only public repos, so add it (PR required, no force pushes or deletion,
+  admins included) when the repo goes public at release.
 
 ## Open work
 - **Crew roles, the server plugin and SE Offline-Server:** the approved plan is .claude/docs/crew-roles-plan.md.
