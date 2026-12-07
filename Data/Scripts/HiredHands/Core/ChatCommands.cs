@@ -42,6 +42,9 @@ namespace HiredHands.Core
 
 		public const string Deal = "deal";
 
+		/// <summary>Phase 15: the crew ledger.</summary>
+		public const string Ledger = "ledger";
+
 		public const string Help = "Hired Hands commands: /hh supply (ask your quartermasters for magazines, kits and food); " +
 			"/hh follow, hold, attack (what you aim at; your escort attacks too), regroup (your squad's orders); " +
 			"/hh standdown (send your squad back), /hh standdown escort (send your escort back); /hh squad (who's with you); " +
@@ -50,7 +53,7 @@ namespace HiredHands.Core
 			"/hh cook [meal] (the chefs posted where you aim; no meal: back to their menu); " +
 			"/hh plant [crop] (the farmers posted where you aim; no crop: balanced); " +
 			"/hh broker [<category> off|ask|auto | contracts|trade off|ask|auto | cap <credits> | off] (your squad's brokers, else those posted where you aim), " +
-			"/hh want [item [N] | remove item | clear] (N: the stock to keep), /hh sell [item [keep N] | remove item | clear], /hh deal yes|no. " +
+			"/hh want [item [N] | remove item | clear] (N: the stock to keep), /hh sell [item [keep N] | remove item | clear], /hh deal yes|no (a deal or a raise), /hh ledger (what crew cost and earned). " +
 			"Order keys: Ctrl+Alt+F, H, A, R, M, G, E, B (see /hh keys).";
 
 		public const string Keys = "keys";

@@ -34,6 +34,9 @@ namespace HiredHands.Game.Client
 		/// <summary>Opens the broker's item window (Rich HUD); null when it can't.</summary>
 		public Action<CrewRecord> OpenLists { get; set; }
 
+		/// <summary>Shows a page of lines: the ledger and the memorial (Phase 15).</summary>
+		public Action<string, List<string>> OpenText { get; set; }
+
 		protected override void OnHandleInput()
 		{
 			Vector2 cursor;
@@ -53,6 +56,19 @@ namespace HiredHands.Game.Client
 					OpenLists(broker);
 					return;
 				}
+			}
+
+			if ((Model.LedgerRequested || Model.MemorialRequested) && OpenText != null && Model.View != null)
+			{
+				bool ledger = Model.LedgerRequested;
+				Model.LedgerRequested = Model.MemorialRequested = false;
+				var view = Model.View;
+				Close();
+				if (ledger)
+					OpenText("Crew ledger: " + view.FactionTag, view.LedgerLines);
+				else
+					OpenText("Memorial: " + view.FactionTag, view.MemorialLines);
+				return;
 			}
 
 			if (Model.CloseRequested)

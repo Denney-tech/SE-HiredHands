@@ -65,10 +65,11 @@ public static class BrokerWatch
         Logged.Clear();
     }
 
-    /// <summary>The leader's answer to the deal this broker proposed (<c>/hh deal yes|no</c>, through the mod).</summary>
-    public static void Answer(long brokerIdentityId, bool yes)
+    /// <summary>The leader's answer to the deal this broker proposed (<c>/hh deal yes|no</c>, through the mod). An
+    /// answer naming another proposal (<paramref name="proposal"/> not 0) is late, and ignored.</summary>
+    public static void Answer(long brokerIdentityId, bool yes, long proposal)
     {
-        if (!States.TryGetValue(brokerIdentityId, out var s) || s.Pending == null)
+        if (!States.TryGetValue(brokerIdentityId, out var s) || s.Pending == null || (proposal != 0 && proposal != s.Pending.Number))
             return;
         var p = s.Pending;
         s.Pending = null;
@@ -468,7 +469,7 @@ public static class BrokerWatch
         }
 
         s.Pending = deal;
-        ModLink.SendEvent(t.A.IdentityId, Brokerage.ProposeEvent, text);
+        deal.Number = ModLink.Propose(t.A.IdentityId, text);
         return true;
     }
 
@@ -524,7 +525,10 @@ public static class BrokerWatch
     {
         long balance = MyBankingSystem.GetBalance(t.A.IdentityId);
         if (balance > 0 && MyBankingSystem.ChangeBalance(t.A.IdentityId, -balance))
+        {
             MyBankingSystem.ChangeBalance(t.PlayerFaction.FactionId, balance);
+            ModLink.Book(t.A.IdentityId, t.PlayerFaction.FactionId, LedgerCategory.Contracts, balance);
+        }
     }
 
     private static string ContractName(MyContract mc, TradeCategory c)
@@ -563,6 +567,7 @@ public static class BrokerWatch
         public bool ForLeader;
         public string Name = string.Empty;
         public double Until;
+        public long Number;
 
         public void Run(Assignment a, bool answered)
         {
@@ -606,6 +611,7 @@ public static class BrokerWatch
             offer.Amount -= n;
             MyBankingSystem.ChangeBalance(t.PlayerFaction.FactionId, -total);
             MyBankingSystem.ChangeBalance(t.StationFaction.FactionId, total);
+            ModLink.Book(t.A.IdentityId, t.PlayerFaction.FactionId, LedgerCategory.Bought, -total);
             ModLink.SendEvent(t.A.IdentityId, Brokerage.BoughtEvent, n + " " + NameOf(Item) + " for " + Brokerage.Credits(total));
         }
 
@@ -622,6 +628,7 @@ public static class BrokerWatch
             order.Amount -= n;
             MyBankingSystem.ChangeBalance(t.StationFaction.FactionId, -total);
             MyBankingSystem.ChangeBalance(t.PlayerFaction.FactionId, total);
+            ModLink.Book(t.A.IdentityId, t.PlayerFaction.FactionId, LedgerCategory.Sold, total);
             ModLink.SendEvent(t.A.IdentityId, Kind == DealKind.Arrange ? Brokerage.ArrangedEvent : Brokerage.SoldEvent, n + " " + NameOf(Item) + " for " + Brokerage.Credits(total));
         }
 
@@ -651,6 +658,8 @@ public static class BrokerWatch
                     Common.Logger.Info("Broker " + t.A.IdentityId + " has no account for contract " + mc.Id + "'s deposit");
                     return;
                 }
+
+                ModLink.Book(t.A.IdentityId, t.PlayerFaction.FactionId, LedgerCategory.Contracts, -mc.StartingDeposit);
             }
 
             var accepted = contracts.AcceptContract(holder, mc.Id);

@@ -153,7 +153,14 @@ namespace HiredHands.Game.Client
 			var closed = msg as DealClosed;
 			if (closed != null)
 			{
-				m_hud.OnDealClosed(closed.CrewId);
+				m_hud.OnDealClosed(closed.CrewId, closed.Kind, closed.Proposal);
+				return;
+			}
+
+			var page = msg as TextPage;
+			if (page != null)
+			{
+				m_hud.OpenText(page.Title, page.Lines);
 				return;
 			}
 
@@ -248,6 +255,8 @@ namespace HiredHands.Game.Client
 				Send(new Request { Kind = RequestKind.DealAnswer, Flag = meal == "yes" });
 			else if (order != SquadOrder.None)
 				m_squad.Give(order);
+			else if (command == ChatCommands.Ledger)
+				Send(new Request { Kind = RequestKind.Ledger });
 			else if (command == ChatCommands.Supply)
 				Send(new Request { Kind = RequestKind.SupplyRequest });
 			else if (command == ChatCommands.Squad)
@@ -375,6 +384,7 @@ namespace HiredHands.Game.Client
 			m_screen.Model.ListsAvailable = m_hud.Ready;
 			if (m_hud.Ready)
 				m_screen.OpenLists = m_hud.OpenItems;
+			m_screen.OpenText = m_hud.OpenText;
 			m_screen.Open();
 			Send(new Request { Kind = RequestKind.RosterQuery, BlockId = blockId });
 		}

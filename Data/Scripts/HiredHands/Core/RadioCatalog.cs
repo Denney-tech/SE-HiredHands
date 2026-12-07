@@ -128,9 +128,15 @@ namespace HiredHands.Core
 						continue;
 					if (l.Listener.Length > 0 && !Same(l.Listener, listener))
 						continue;
+					if (l.Mood.Length > 0 && !Same(l.Mood, speaker.Mood))
+						continue;
 					if (!hasDetail && l.Text.Contains("{0}"))
 						continue;
 					usable.Add(l.Text);
+
+					// A line in the speaker's mood comes up twice as often as a plain one.
+					if (l.Mood.Length > 0)
+						usable.Add(l.Text);
 				}
 			}
 
@@ -365,6 +371,7 @@ namespace HiredHands.Core
 			{
 				Event = (l.Event ?? string.Empty).Trim(),
 				Listener = (l.Listener ?? string.Empty).Trim(),
+				Mood = (l.Mood ?? string.Empty).Trim(),
 				Text = (l.Text ?? string.Empty).Trim(),
 				Part = l.Part,
 			};
@@ -404,33 +411,49 @@ namespace HiredHands.Core
 			return list;
 		}
 
-		/// <summary>One distinct speaker per part, trying speakers from <paramref name="start"/> on; null if a part
-		/// finds nobody.</summary>
+		/// <summary>Whether every line of the part that has a mood is in the speaker's mood.</summary>
+		private static bool MoodFits(RadioConversation c, int part, RadioSpeaker speaker)
+		{
+			foreach (var l in c.Lines)
+			{
+				if (l.Part == part && l.Mood.Length > 0 && !Same(l.Mood, speaker.Mood))
+					return false;
+			}
+
+			return true;
+		}
+
+		/// <summary>One distinct speaker per part, trying speakers from <paramref name="start"/> on; null if no
+		/// assignment gives every part a speaker. An earlier part gives up its speaker when a later part needs it (at most
+		/// four parts, so trying every assignment is cheap).</summary>
 		private int[] Cast(RadioConversation c, List<RadioSpeaker> speakers, int start)
 		{
 			if (c.Parts.Count > speakers.Count)
 				return null;
 			var cast = new int[c.Parts.Count];
 			var used = new bool[speakers.Count];
-			for (int p = 0; p < c.Parts.Count; p++)
-			{
-				cast[p] = -1;
-				for (int n = 0; n < speakers.Count; n++)
-				{
-					int i = (start + n) % speakers.Count;
-					if (!used[i] && MayTake(c.Parts[p], speakers[i]))
-					{
-						cast[p] = i;
-						used[i] = true;
-						break;
-					}
-				}
+			return CastFrom(c, speakers, start, 0, cast, used) ? cast : null;
+		}
 
-				if (cast[p] < 0)
-					return null;
+		/// <summary>Casts part <paramref name="p"/> and the ones after it; false when they can't all be cast.</summary>
+		private bool CastFrom(RadioConversation c, List<RadioSpeaker> speakers, int start, int p, int[] cast, bool[] used)
+		{
+			if (p == c.Parts.Count)
+				return true;
+			for (int n = 0; n < speakers.Count; n++)
+			{
+				int i = (start + n) % speakers.Count;
+				if (used[i] || !MayTake(c.Parts[p], speakers[i]) || !MoodFits(c, p + 1, speakers[i]))
+					continue;
+				cast[p] = i;
+				used[i] = true;
+				if (CastFrom(c, speakers, start, p + 1, cast, used))
+					return true;
+				used[i] = false;
 			}
 
-			return cast;
+			cast[p] = -1;
+			return false;
 		}
 
 		private bool MayTake(RadioConversationPart part, RadioSpeaker speaker)

@@ -45,10 +45,11 @@ public static class OrderWatch
         InTransit.Clear();
     }
 
-    /// <summary>A faction manager's answer to the order this crew member proposed (<c>/hh deal yes|no</c>).</summary>
-    public static void Answer(long identityId, bool yes)
+    /// <summary>A faction manager's answer to the order this crew member proposed (<c>/hh deal yes|no</c>); an answer
+    /// naming another proposal (<paramref name="proposal"/> not 0) is late, and ignored.</summary>
+    public static void Answer(long identityId, bool yes, long proposal)
     {
-        if (!States.TryGetValue(identityId, out var s) || s.Pending == null)
+        if (!States.TryGetValue(identityId, out var s) || s.Pending == null || (proposal != 0 && proposal != s.Pending.Number))
             return;
         var order = s.Pending;
         s.Pending = null;
@@ -127,7 +128,8 @@ public static class OrderWatch
             Add(stores, d.Item.ToString(), d.Amount);
         var crew = CrewRegistry.All.Where(x => !x.InGroup && group.Contains(x.GridId)).ToList();
 
-        if (Procurement.Orders(a.Role, a.Plans, OrderKind.Kit))
+        // With wages on, crew order their own kit from their pay (PurseWatch; user, 2026-12-07).
+        if (!a.Wages && Procurement.Orders(a.Role, a.Plans, OrderKind.Kit))
             KitNeeds(home, a, crew, needs);
         if (Procurement.Orders(a.Role, a.Plans, OrderKind.Meals))
             MealNeeds(home, a, crew, stores, offered, needs);
@@ -218,7 +220,7 @@ public static class OrderWatch
                 {
                     s.Pending = order;
                     s.Asked[id] = now;
-                    ModLink.SendEvent(a.IdentityId, Brokerage.ProposeEvent, Procurement.ProposalText(BrokerWatch.NameOf(id), n, unit, fee, StationName(o.Station), km, order.Seconds));
+                    order.Number = ModLink.Propose(a.IdentityId, Procurement.ProposalText(BrokerWatch.NameOf(id), n, unit, fee, StationName(o.Station), km, order.Seconds));
                 }
                 else
                 {
@@ -301,6 +303,7 @@ public static class OrderWatch
         long charge = (d.Unit * put) + d.Fee;
         MyBankingSystem.ChangeBalance(d.FactionId, -charge);
         MyBankingSystem.ChangeBalance(d.StationFactionId, charge);
+        ModLink.Book(d.OrdererId, d.FactionId, LedgerCategory.Orders, -charge);
         if (left > 0)
             Return(d, left);
         ModLink.SendEvent(d.OrdererId, Procurement.DeliveredEvent, Procurement.DeliveredText(name, put, charge, d.StationName));
@@ -442,7 +445,7 @@ public static class OrderWatch
     }
 
     /// <summary>The active offers at stations of NPC factions not hostile to <paramref name="faction"/>.</summary>
-    private static List<StationOffer> Offers(IMyFaction faction)
+    internal static List<StationOffer> Offers(IMyFaction faction)
     {
         var list = new List<StationOffer>();
         var factions = MySession.Static.Factions;
@@ -466,7 +469,7 @@ public static class OrderWatch
     }
 
     /// <summary>The nearest offer of the item whose haggled price is at or under cost.</summary>
-    private static StationOffer? Nearest(List<StationOffer> offers, MyDefinitionId id, int haggle, Vector3D from)
+    internal static StationOffer? Nearest(List<StationOffer> offers, MyDefinitionId id, int haggle, Vector3D from)
     {
         int cost = MySession.Static.GetComponent<MySessionComponentEconomy>()?.GetMinimumItemPrice(id) ?? 0;
         StationOffer? best = null;
@@ -486,12 +489,12 @@ public static class OrderWatch
         return best;
     }
 
-    private static MyStoreItem OfferOf(MyFactionStation station, MyDefinitionId id)
+    internal static MyStoreItem OfferOf(MyFactionStation station, MyDefinitionId id)
     {
         return station.StoreItems?.FirstOrDefault(i => i.StoreItemType == StoreItemTypes.Offer && i.ItemType == ItemTypes.PhysicalItem && i.Item.HasValue && (MyDefinitionId)i.Item.Value == id);
     }
 
-    private static string StationName(MyFactionStation station)
+    internal static string StationName(MyFactionStation station)
     {
         return MySession.Static.Factions.TryGetFactionById(station.FactionId)?.Name ?? "a station";
     }
@@ -521,7 +524,7 @@ public static class OrderWatch
         public int Amount;
     }
 
-    private struct StationOffer
+    internal struct StationOffer
     {
         public MyFactionStation Station;
         public MyStoreItem Offer;
@@ -539,6 +542,7 @@ public static class OrderWatch
         public double Seconds;
         public double Km;
         public double Until;
+        public long Number;
     }
 
     private sealed class Delivery

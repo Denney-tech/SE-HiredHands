@@ -125,6 +125,39 @@
         <Line Event="no-room" Text="No room in the cargo, so the {0} went back." />
         <Line Event="no-funds" Text="We can't pay for {0}. Can someone top up the account?" />
         <Line Event="deal-declined" Text="All right, I won't order it." />
+        <Line Event="ledger-summary" Text="Morning books. {0}" />
+        <Line Event="ledger-summary" Text="Here's yesterday's tally. {0}" />
+        <Line Event="giving-notice" Text="I've had enough. Consider this my notice." />
+        <Line Event="giving-notice" Text="Nothing changes by tomorrow, I'm gone." />
+        <Line Event="staying" Text="Things are looking up. I'll stay on." />
+        <Line Event="staying" Text="Forget what I said yesterday. I'm staying." />
+        <Line Event="quitting" Text="That's it, I'm done. Good luck out here." />
+        <Line Event="quitting" Text="I quit. Don't bother sending anyone after me." />
+        <Line Event="raise-asked" Text="I've put in the hours. About that promotion..." />
+        <Line Event="raise-asked" Text="I've got the gear and the experience. Time for a step up?" />
+        <Line Event="promoted" Text="Promoted! I won't let you down." />
+        <Line Event="promoted" Text="Thank you. I'll earn every credit." />
+        <Line Event="raise-refused" Text="Fine. Maybe next time." />
+        <Line Event="raise-refused" Text="No raise, then. Noted." />
+        <Line Event="remember" Text="I keep thinking about {0}." />
+        <Line Event="remember" Text="{0} would've laughed at that." />
+        <Line Event="remember" Text="Here's to {0}." />
+        <Line Event="remember" Text="Still feels strange without {0} around." />
+        <Line Event="crew-lost" Text="We lost {0}. Stay sharp." />
+        <Line Event="crew-lost" Text="{0} is down, and not getting up." />
+        <Line Event="crew-lost" Text="{0}'s gone. Damn it." />
+        <Line Event="bought-own" Text="Bought myself {0}." />
+        <Line Event="bought-own" Text="Picked up {0} on my own credit." />
+        <Line Event="banter" Mood="content" Text="Good food, a warm bunk, steady pay. Can't complain." />
+        <Line Event="banter" Mood="content" Text="Best crew I've signed on with." />
+        <Line Event="banter" Mood="content" Text="Payday came through. Life's good." />
+        <Line Event="banter" Mood="content" Text="I could get used to this place." />
+        <Line Event="banter" Mood="unhappy" Text="When did we last get paid?" />
+        <Line Event="banter" Mood="unhappy" Text="This job's wearing me down." />
+        <Line Event="banter" Mood="unhappy" Text="I didn't sign up for this." />
+        <Line Event="banter" Mood="unhappy" Text="Nobody up top listens to us." />
+        <Line Event="greeted" Mood="unhappy" Text="Oh. It's you." />
+        <Line Event="greeted" Mood="content" Text="Good to see you, boss!" />
       </Lines>
     </Set>
     <Set Name="Security">

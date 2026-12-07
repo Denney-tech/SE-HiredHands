@@ -5,7 +5,7 @@ each covers what later features build on, so stop at the first session that goes
 to do and what should happen.
 
 **Before you start**
-- Ask Claude to deploy the mod (it was last deployed before Phase 14). The plugin is already in Pulsar.
+- The mod and the plugin are deployed (2026-12-07, with wages).
 - Use a survival world with oxygen, hunger and economy stations on, Pulsar loaded with the Hired Hands plugin, and
   about 100,000 SC in the faction's balance. Add **Rich HUD Master** (Workshop 1965654081) to the world's mods: the
   local copy of Hired Hands doesn't pull it in the way the Workshop copy will.
@@ -82,12 +82,14 @@ to do and what should happen.
 
 - [ ] **Broker at home, Ask.**
   - Post a broker at a store block on a base and turn its buying to Ask on the Trading button.
-  - Empty the medkits from cargo.
+  - Give it a wish with `/hh want medkit 5` (with wages on, bases no longer order crew kits, so empty cargo alone
+    proposes nothing).
   - Expected: it proposes an order on the radio. Answer `/hh deal yes`.
   - Expected: the faction pays only when the goods appear in cargo, and the amount matches the proposal.
 - [ ] **Base ordering without a broker.**
   - Put a chef, quartermaster and Agronomist on duty with no broker, and turn Ordering on for each.
-  - Expected: meals or raw meat, kit supplies and seeds arrive. The fee is double, with no haggling.
+  - Expected: meals or raw meat, kit supplies and seeds arrive. The fee is double, with no haggling. (With wages on,
+    nobody orders crew kits for the base: crew buy their own, below.)
 - [ ] **Hostile stations.**
   - Set a station to hostile.
   - Expected: no orders go to it.
@@ -107,9 +109,29 @@ to do and what should happen.
   - Type `/hh broker`, `/hh want steel plate 500`, `/hh sell gold keep 100` and `/hh deal no`, while aiming at a
     base and while in a squad.
   - Expected: each gets a sensible reply.
+- [ ] **Wages and the ledger.**
+  - Hire a crew member. Expected: the contract costs half the old price.
+  - Wait for a new day (2 hours by default; a shorter sun rotation in the world's settings speeds this up).
+    Expected: the faction's balance drops by the day's wages, and a crew member radios yesterday's ledger.
+  - Open a crew screen. Expected: the detail line shows morale, pay, holdings and experience, and fits; **Ledger**
+    and **Memorial** open windows. `/hh ledger` matches.
+  - Empty the faction's account before a payday. Expected: the wage is owed (shown on the crew screen), morale drops,
+    and the next payday with money pays the owed wage first.
+- [ ] **Crew spending their own money.**
+  - Post a crew member at a base with no medkits in its stores, near a friendly station that sells them.
+    Expected: within a minute or two it buys itself a medkit ("Bought myself ..."), and its holdings drop.
+  - Leave it on free time with money and nothing to save for. Expected: it buys coffee or cola and has one on a break.
+- [ ] **Morale, notice and promotion.** (Long; spread over several sessions.)
+  - Keep a crew member unpaid for several days. Expected: grumbling lines, then notice, then it quits the next day;
+    paying in time takes the notice back.
+  - Let an Apprentice engineer work 10 days with money. Expected: it buys the Enhanced welder and grinder, then asks
+    for promotion with a prompt; Yes promotes it, No makes it ask again in 3 days.
 
 ## Session 4: squads and fights (deaths feed morale)
 
+- [ ] **A death.** (Can be combined with the fights below.)
+  - Let a squad member be killed. Expected: a squadmate says so on the radio; the **Memorial** lists them; for a few
+    days crewmates mention them in free time.
 - [ ] **A squad behind you.**
   - Take two Mercenaries into your squad.
   - Expected: they follow in formation through doors, stairs and ladders.

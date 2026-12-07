@@ -4,5 +4,11 @@ namespace HiredHands.Core
 	public class DealClosed
 	{
 		public string CrewId = string.Empty;
+
+		/// <summary>Which of its proposals closed (<see cref="DealPrompt.Kind"/>).</summary>
+		public string Kind = string.Empty;
+
+		/// <summary>The proposal that closed (<see cref="DealPrompt.Proposal"/>); 0: whichever is shown.</summary>
+		public long Proposal;
 	}
 }

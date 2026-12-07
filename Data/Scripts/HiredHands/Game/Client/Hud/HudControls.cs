@@ -40,6 +40,7 @@ namespace HiredHands.Game.Client.Hud
 		private Vector3D m_quickAt;
 		private DealPanel m_deals;
 		private ItemWindow m_items;
+		private TextWindow m_text;
 
 		/// <param name="openScreen">Opens the crew screen in the context of a block (0: none).</param>
 		public HudControls(SquadInput squad, Action<long> openScreen)
@@ -87,10 +88,10 @@ namespace HiredHands.Game.Client.Hud
 
 			if (m_wheel.IsOpen && !m_wheelBind.IsPressed)
 				Give(m_wheel.Close());
-			else if (!m_wheel.IsOpen && m_wheelBind.IsNewPressed && !chat && !gameScreen && !m_quick.IsOpen && !m_items.IsOpen)
+			else if (!m_wheel.IsOpen && m_wheelBind.IsNewPressed && !chat && !gameScreen && !m_quick.IsOpen && !m_items.IsOpen && !m_text.IsOpen)
 				m_wheel.Open();
 
-			if (!chat && !gameScreen && !m_wheel.IsOpen && !m_items.IsOpen)
+			if (!chat && !gameScreen && !m_wheel.IsOpen && !m_items.IsOpen && !m_text.IsOpen)
 			{
 				foreach (var kv in m_orderBinds)
 				{
@@ -116,7 +117,7 @@ namespace HiredHands.Game.Client.Hud
 			m_items.Update();
 			m_prompts.Expire(now);
 			m_deals.Show(m_prompts.Open, now);
-			HudMain.EnableCursor = m_wheel.IsOpen || m_quick.IsOpen || m_items.IsOpen || (chat && m_prompts.Open.Count > 0);
+			HudMain.EnableCursor = m_wheel.IsOpen || m_quick.IsOpen || m_items.IsOpen || m_text.IsOpen || (chat && m_prompts.Open.Count > 0);
 		}
 
 		/// <summary>The server's answer to Use on a crew member.</summary>
@@ -136,14 +137,15 @@ namespace HiredHands.Game.Client.Hud
 		{
 			if (!Ready || p == null)
 				return false;
-			m_prompts.Add(p.CrewId, p.Name, p.Text, now);
-			MyAPIGateway.Utilities.ShowNotification(p.Name + " asks about a deal: press Enter to answer.", 5000);
+			m_prompts.Add(p.CrewId, p.Name, p.Text, now, p.Kind, p.Proposal);
+			string about = p.Kind == DealPrompts.RaiseKind ? "promotion" : "a deal";
+			MyAPIGateway.Utilities.ShowNotification(p.Name + " asks about " + about + ": press Enter to answer.", 5000);
 			return true;
 		}
 
-		public void OnDealClosed(string crewId)
+		public void OnDealClosed(string crewId, string kind, long proposal)
 		{
-			m_prompts.Close(crewId);
+			m_prompts.Close(crewId, kind, proposal);
 		}
 
 		/// <summary>Opens the broker's item window (the crew screen's Lists button).</summary>
@@ -151,6 +153,20 @@ namespace HiredHands.Game.Client.Hud
 		{
 			if (Ready && broker != null)
 				m_items.Open(broker, ItemNames.Known());
+		}
+
+		/// <summary>Shows a page of lines (the crew screen's ledger and memorial): in a window with Rich HUD, else in chat.</summary>
+		public void OpenText(string title, List<string> lines)
+		{
+			if (Ready)
+			{
+				m_text.Open(title, lines);
+				return;
+			}
+
+			MyAPIGateway.Utilities.ShowMessage("Hired Hands", title + ":");
+			foreach (string line in lines)
+				MyAPIGateway.Utilities.ShowMessage("Hired Hands", line);
 		}
 
 		/// <summary>A Keys.txt binding as up to three controls: the modifiers, then the key.</summary>
@@ -215,7 +231,8 @@ namespace HiredHands.Game.Client.Hud
 			m_quick = new QuickMenuBox(root, OnQuickPicked);
 			m_deals = new DealPanel(root, OnAnswered);
 			m_items = new ItemWindow(root, (crewId, words) => ClientCore.Send(new Request { Kind = RequestKind.Broker, CrewId = crewId, Name = words }));
-			Log.Info("Rich HUD controls ready: command wheel, quick menu, deal prompts, item window.");
+			m_text = new TextWindow(root);
+			Log.Info("Rich HUD controls ready: command wheel, quick menu, deal prompts, item and text windows.");
 		}
 
 		private void OnReset()
@@ -311,7 +328,7 @@ namespace HiredHands.Game.Client.Hud
 
 		private void OnAnswered(DealPrompt p, bool yes)
 		{
-			m_prompts.Close(p.CrewId);
+			m_prompts.Close(p.CrewId, p.Kind);
 			ClientCore.Send(DealPrompts.Answer(p, yes));
 		}
 	}

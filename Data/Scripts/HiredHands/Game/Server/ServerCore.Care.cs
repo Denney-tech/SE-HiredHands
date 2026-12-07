@@ -141,7 +141,11 @@ namespace HiredHands.Game.Server
 
 				string low = SurvivalRules.LowEvent(n);
 				if (!string.IsNullOrEmpty(low) && said.Add(n))
-					SayReport(new PluginMessage { IdentityId = r.IdentityId, EventName = low, Detail = CrewBody.Percent(v.Get(n)) });
+				{
+					var report = new PluginMessage { IdentityId = r.IdentityId, EventName = low, Detail = CrewBody.Percent(v.Get(n)) };
+					OnWageEvent(report); // hunger costs morale, as when the plugin reports it
+					SayReport(report);
+				}
 			}
 
 			if (CrewBody.EffectWorking(ch))

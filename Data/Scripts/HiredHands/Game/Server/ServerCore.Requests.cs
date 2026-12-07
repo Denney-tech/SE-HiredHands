@@ -180,10 +180,16 @@ namespace HiredHands.Game.Server
 						return;
 					}
 
-					HandleDealAnswer(sender, faction, mayManage, identity, q.Flag, r);
+					if (r != null && q.Name == DealPrompts.RaiseKind)
+						AnswerNamedRaise(sender, faction, mayManage, identity, q.Flag, r);
+					else
+						HandleDealAnswer(sender, faction, mayManage, identity, q.Flag, r, q.Proposal);
 					return;
 				case RequestKind.Interact:
 					HandleInteract(sender, faction, mayManage, identity, q.BlockId);
+					return;
+				case RequestKind.Ledger:
+					SendLedger(sender, faction);
 					return;
 				case RequestKind.SetWatch:
 				{

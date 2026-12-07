@@ -787,6 +787,53 @@ silently does nothing. So every assignment is recorded instead.
       - **Experience and promotion:** crew gain experience on the job, rise a tier and ask for a raise.
       - **Remembering the dead:** a death lowers morale, crewmates mention the dead in banter for a while, and the
         crew screen keeps a memorial list.
+    - **Decisions** (user, 2026-12-07):
+      - **Pay:** half the tier's price to hire, then 1% of the tier's price a day (Guard 7,500 + 150 a day, Elite
+        50,000 + 1,000), from the faction's account at the start of each routine day (the sun rotation).
+      - **Unpaid:** the wage is owed and paid first at the next payday, as far as funds allow (not between paydays);
+        each unpaid day lowers morale more.
+      - **Own money:** crew order missing kit items for themselves, save up for the next tier's gear, and buy drinks
+        and snacks for their breaks.
+      - **Quitting:** morale under 25 for 3 days: notice on the radio, gone the next day if still low.
+      - **Promotion:** crew whose next tier has better gear (a tool, field tool or weapons) buy it first; with it and
+        the experience (10 days on the job to tier 2, 30 more to tier 3; notable work adds a little) they ask for the
+        raise with a deal prompt. Yes: promoted. No: they stay, morale drops, they ask again in 3 days.
+      - **Work speed:** morale moves it up to 10% either way.
+      - **Ledger:** a daily radio summary, `/hh ledger`, and a ledger page in the crew screen.
+      - **Old worlds:** wages on by default; Settings `Wages` false turns wages, morale and promotion off.
+    - **Design** (2026-12-07):
+      - **Settings:** `Wages` (true), `HireFeePercent` (50, with wages on); per tier `Wage` (-1: 1% of the price) and
+        `ExperienceDays` (-1: 0 / 10 / 40 by tier index).
+      - **Record fields 53-60:** `Balance`, `Owed`, `Morale` (0-100, new and old crew start at 60), `LowDays`,
+        `Notice`, `Experience` (tenths of a day), `Gear` (next-tier items bought), `RaiseAfterDay`.
+      - **Core `Payroll`** (harness): the day index, paying the owed then the day's wages while the faction's balance
+        lasts (longest-serving first), the hire fee. **Core `Morale`**: daily (pay +4 / unpaid -6 per owed day up to
+        -20; own bed +2 / none -2; drift a tenth of the way to 60) and on events (cooked meal +2, ration 0, hungry -4,
+        drink on a break +2 up to twice a day, a target down +3 up to +6 a day, a crewmate's death -10 in the same squad
+        or grid group, -4 elsewhere in the faction, promotion +10, declined -8); the mood (content 70+, unhappy under
+        30) and the work factor (0.9-1.1). **Core `Promotion`**: experience (+1 a day assigned; notable work +0.1, at
+        most +0.5 a day), the next tier's gear (`Tool`, `FieldTool`, the weapons of its loadout not in the current
+        one), ready = experience and gear. **Core `Ledger`**: per faction, today's and yesterday's sums by category
+        (wages, hiring, orders, trades bought and sold, contracts), the one-line summary. **Core `Memorial`**: the dead
+        (name, role, tier, day, place), banter mentions for 5 days.
+      - **Mod:** payday and the daily morale and experience pass at each day's start (state lines W, L, R); quitting
+        (notice, then the record goes as at a stand-down and the identity leaves the faction); raise prompts through
+        the deal prompts (`AnswerNamedDeal`); deaths into the memorial and morale; mood-tagged banter (`Mood` on line
+        sets) and "remember" lines; `/hh ledger`; the morning summary from a broker, else a quartermaster, else the
+        longest-serving crew member.
+      - **Plugin:** assignment fields 62-66 (`Wages`, `Balance`, `Upgrade` = gear to buy, `WorkPercent`, `Drinks`);
+        `PurseWatch` orders the crew member's own kit shortfall (what the stores can't top up), its upgrade gear and
+        break drinks from the nearest station, into its own inventory at its post, paid on delivery from its balance
+        ("bought-own"; the mod deducts); brokers stop ordering crew kits while wages are on; a drink in the pack is had
+        on free time ("had-drink"); "ledger" events with the amounts of orders, trades and contracts.
+      - **Screens:** the crew screen shows pay, balance, morale and experience, with **Ledger** and **Memorial**
+        buttons opening Rich HUD windows.
+    - **Built 2026-12-07:** Core `Payroll`/`PayResult`, `Morale`/`QuitStep`, `Promotion`, `Ledger`/`LedgerCategory`,
+      `Memorial`/`Fallen`, `Loadouts.Weapons`, line `Mood`; record fields 53-60, assignment fields 62-64, view lines
+      G/J/E, `RequestKind.Ledger` 29, the hook's "newday"; `ServerCore.Wages`; plugin `PurseWatch`, "meal" and
+      "ledger" events, treats on breaks, no crew kits ordered by bases with wages; the screen's wage line and
+      `TextWindow`; radio lines. Harness 2034; scenarios `WagesPayday` and `CrewBuysOwnKit` (DESIGN.md "Wages").
+      Not done: work speed for tools (welding, drilling and grinding run at the game's speed).
     - **Before Phase 15** (user, 2026-12-06):
       - **Release prep:** git and a GitHub repo, the folder renamed to SE-HiredHands, a Workshop page and thumbnail,
         the plugin version in both places (`Version.Build.props` and the `Plugin.cs` attributes), and the PluginHub
@@ -837,6 +884,23 @@ silently does nothing. So every assignment is recorded instead.
           comments (Steam rate-limited the read), and making it a required item when publishing. Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
           Steam inventory item).
 
+16. **Phase 16: helmetless crew** (user, 2026-12-07; next, once PR #1 is merged, without waiting for the in-game test
+    pass). Models whose definition sets `NeedsOxygen` (breathe the air around them; no helmet to close, e.g.
+    `Astronaut_Nosuit`) become allowed, with life support handled. Today `Rules.AirProblem` refuses them; models
+    with a sealed suit, the B1 droid among them, already work.
+    - **Spawning:** such a crew member spawns only where the air is breathable (a planet's atmosphere or a
+      pressurized room; the game's oxygen at the point); otherwise it stays on standby and the player gets a notice
+      saying why.
+    - **Short of air:** low environment oxygen becomes a need like the others (radio line, then care). It seeks a
+      pressurized room or a pressurized seat, and as a last resort a working cryo chamber (a cockpit to the game).
+    - **Doors** (user): it may shut ordinary doors, and press button-panel buttons that drive doors or hangar door
+      groups (often several buttons inside and outside), to seal its room. Airlocks on timers are cycled through their
+      buttons once, then it waits for the timers to finish; it never presses a button again while a cycle runs.
+    - **Squads and away teams** (user): they may join, but on airless ground they stay aboard the vehicle in a
+      pressurized seat, and the crew screen warns before you take them.
+    - **Later, researched first** (user): crew changing models to put on or take off a helmet (a suited and a
+      suitless model of the same person) as the place needs; the medical room's model change is the game's way.
+
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each
 starts):
 - **Battle stations:** one command sends combat crew to combat posts, medics to readiness and the rest to shelter; an
@@ -853,6 +917,13 @@ starts):
 - **Compatibility research** against the Workshop versions that work at the time: AiEnabled (the same bot system),
   Modular Encounters Systems (NPC spawns and stations), WeaponCore/CoreSystems (guards' weapons, quartermaster ammo)
   and Nanobot Build and Repair (overlaps engineers).
+- **RPG-style crew** (user, 2026-12-07; researched first, a large change to the role and tier system): each crew
+  member for hire has starting stats, skills and affinities and a growth cap, and gear that suits them (a fighter
+  leans to Security or Mercenary kit, a scientist to farming or engineering). Once hired they spend experience and
+  credits on themselves: attributes and skills rise, gear improves, and they move to stronger models with skins
+  that suit what they are good at (Phase 15's wages, experience and promotion are its first step). Models get a
+  kind (human, droid and so on) that a crew member never leaves; within its kind it may change outfits through the
+  day, wearing a space suit only when it expects vacuum. Other mods' models need care here.
 - **Hiring by station type:** a station's type sets which roles it offers more of (mining: Miners; trading: Brokers;
   outposts: Mercenaries and Security), and a hire raises the player's reputation with that faction a little.
 

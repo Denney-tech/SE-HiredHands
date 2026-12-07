@@ -33,6 +33,9 @@ namespace HiredHands.Core
 		/// <summary>Said when a starving crew member lies down in a bed or cryopod to wait for food (detail: where).</summary>
 		public const string StarvingEvent = "starving";
 
+		/// <summary>Said once when food turns low (<see cref="LowEvent"/> for <see cref="Need.Food"/>).</summary>
+		public const string HungryEvent = "hungry";
+
 		/// <summary>How far a crew member goes for a refill block or a shelter.</summary>
 		public const double BlockRangeMeters = 150;
 
@@ -256,7 +259,7 @@ namespace HiredHands.Core
 				case Need.Energy: return FieldRules.LowPowerEvent;
 				case Need.Oxygen: return "low-oxygen";
 				case Need.Hydrogen: return "low-hydrogen";
-				case Need.Food: return "hungry";
+				case Need.Food: return HungryEvent;
 				case Need.Radiation: return "irradiated";
 				default: return string.Empty;
 			}

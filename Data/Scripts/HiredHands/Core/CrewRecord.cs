@@ -148,6 +148,26 @@ namespace HiredHands.Core
 
 		public string Sells = string.Empty;
 
+		/// <summary>Wages (Phase 15; record fields 53-60): the credits it holds, the wages the faction owes it, its morale
+		/// (<see cref="Core.Morale"/>, 0-100), the days in a row it ended unhappy enough to quit, whether it has given
+		/// notice, its experience in tenths of a day (<see cref="Promotion"/>), the next tier's gear it has bought (item
+		/// ids, ";"-separated) and the day before which it won't ask for a raise again.</summary>
+		public long Balance;
+
+		public long Owed;
+
+		public int Morale = Core.Morale.Start;
+
+		public int LowDays;
+
+		public bool Notice;
+
+		public int Experience;
+
+		public string Gear = string.Empty;
+
+		public long RaiseAfterDay;
+
 		public bool InSquad
 		{
 			get { return LeaderIdentityId != 0; }

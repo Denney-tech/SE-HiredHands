@@ -23,5 +23,9 @@ namespace HiredHands.Core
 
 		public long ProjectorId;
 		public bool Ordered;
+
+		/// <summary>DealAnswer: the number of the proposal answered (<see cref="Brokerage.ProposalDetail"/>; 0: whatever
+		/// is pending).</summary>
+		public long Proposal;
 	}
 }

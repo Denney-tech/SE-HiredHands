@@ -70,7 +70,8 @@ namespace HiredHands.Core
 				.Add(a.Crop).Add(a.Plots).Add(a.GrowthPercent).Add(a.BonusYield)
 				.Add(a.ForageMultiplier)
 				.Add(a.Authority).Add(a.Wants).Add(a.Sells).Add(a.HagglePercent).Add(a.ContractBonusPercent).Add(a.StationsCompared)
-				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute);
+				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute)
+				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade).Add(a.Settled);
 			return sb.ToString();
 		}
 
@@ -115,10 +116,10 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>The leader's answer to the deal broker <paramref name="identityId"/> proposed (<c>/hh deal</c>).</summary>
-		public static string DealAnswer(long identityId, bool yes)
+		public static string DealAnswer(long identityId, bool yes, long proposal = 0)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealAnswerTag).Add(identityId).Add(yes);
+			TextCodec.Line(sb).Add(DealAnswerTag).Add(identityId).Add(yes).Add(proposal);
 			return sb.ToString();
 		}
 
@@ -221,6 +222,10 @@ namespace HiredHands.Core
 						DeliveryFeePerKm = TextCodec.ReadInt(row, 59),
 						DeliveryBaseSeconds = TextCodec.ReadInt(row, 60),
 						DeliveryKmPerMinute = Math.Max(1, TextCodec.ReadInt(row, 61)),
+						Wages = TextCodec.ReadBool(row, 62),
+						Balance = TextCodec.ReadLong(row, 63),
+						Upgrade = TextCodec.Field(row, 64),
+						Settled = TextCodec.ReadLong(row, 65),
 					};
 					if (a.IdentityId == 0)
 						return result;
@@ -265,6 +270,7 @@ namespace HiredHands.Core
 						return result;
 					result.Kind = PluginMessageKind.DealAnswer;
 					result.Ordered = TextCodec.ReadBool(row, 2);
+					result.Proposal = TextCodec.ReadLong(row, 3);
 					break;
 				case EventTag:
 					result.Kind = PluginMessageKind.Event;

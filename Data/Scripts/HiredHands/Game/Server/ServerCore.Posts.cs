@@ -95,7 +95,9 @@ namespace HiredHands.Game.Server
 		{
 			if (r.State != CrewState.Deployed || r.IdentityId == 0)
 				return;
-			m_plugin.Publish(CrewAssignment.From(r, m_settings, ActivityNow(r), LeaderGrid(r), HaulGrid(r)));
+			var a = CrewAssignment.From(r, m_settings, ActivityNow(r), LeaderGrid(r), HaulGrid(r));
+			a.Settled = SettledOf(r.Id);
+			m_plugin.Publish(a);
 		}
 
 		/// <summary>The crew member of the faction whose post (or bed) the block is, or empty.</summary>
@@ -314,7 +316,7 @@ namespace HiredHands.Game.Server
 			}
 
 			var one = crew[m_rng.Next(crew.Count)];
-			string text = m_radioLines.Line(Speaker(one), RadioLines.Banter, string.Empty, string.Empty, m_rng.NextDouble());
+			string text = RememberLine(one) ?? m_radioLines.Line(Speaker(one), RadioLines.Banter, string.Empty, string.Empty, m_rng.NextDouble());
 			if (string.IsNullOrEmpty(text))
 				return null;
 			cluster.Add(new KeyValuePair<string, string>(one.Id, text));
@@ -330,6 +332,21 @@ namespace HiredHands.Game.Server
 			try
 			{
 				long identity = TextCodec.ReadLong(f, 1);
+				if (f[0] == TestHooks.NewDayTag)
+				{
+					// Today() first: it may move the ledger's day back (a longer sun rotation), and the advance is
+					// reckoned from the day it settles on.
+					long today = Today();
+					if (m_ledger.Day < 0)
+						m_ledger.Roll(today);
+
+					// The clock itself moves on, so the normal ticks after agree with it.
+					m_hookDays += m_ledger.Day + 1 - today;
+					Log.Info("Hook: new day " + (m_ledger.Day + 1) + ".");
+					NewDay(m_ledger.Day + 1);
+					return;
+				}
+
 				if (f[0] == TestHooks.HireTag && f.Length >= 5)
 				{
 					var offer = new Offer

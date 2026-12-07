@@ -68,6 +68,8 @@ namespace HiredHands.Core.Ui
 		private Rect m_messageRect;
 		private Rect m_btnRefresh;
 		private Rect m_btnClose;
+		private Rect m_btnLedger;
+		private Rect m_btnMemorial;
 
 		private string m_selectedId;
 		private bool m_dirty;
@@ -133,6 +135,11 @@ namespace HiredHands.Core.Ui
 		/// <summary>The broker whose wish and sell lists the player asked to edit (the Lists button), once; the screen
 		/// takes it and opens the item window.</summary>
 		public CrewRecord ListsRequested { get; set; }
+
+		/// <summary>The Ledger or Memorial button was clicked (Phase 15), once; the screen takes it and shows the page.</summary>
+		public bool LedgerRequested { get; set; }
+
+		public bool MemorialRequested { get; set; }
 
 		public bool IsPending
 		{
@@ -327,6 +334,23 @@ namespace HiredHands.Core.Ui
 					return r.InSquad ? "Squad: on the way" : "Standby: " + r.GridName;
 				default: return "Reserve";
 			}
+		}
+
+		/// <summary>"Morale 64 (content)   Pay 150 SC a day   Holds 1,200 SC   Experience 3.5 of 10 days" (Phase 15); what is
+		/// owed shows when there is some, and a crew member at the top tier has no experience target.</summary>
+		public static string WageLine(CrewRecord r, int wage, int nextTierDays)
+		{
+			var c = System.Globalization.CultureInfo.InvariantCulture;
+			string mood = Morale.MoodOf(r.Morale);
+			string line = "Morale " + r.Morale + (mood.Length > 0 ? " (" + mood + ")" : string.Empty)
+				+ "   Pay " + wage.ToString("N0", c) + " SC a day   Holds " + r.Balance.ToString("N0", c) + " SC";
+			if (r.Owed > 0)
+				line += "   Owed " + r.Owed.ToString("N0", c) + " SC";
+			if (r.Notice)
+				line += "   Has given notice";
+			else if (nextTierDays > 0)
+				line += "   Experience " + (r.Experience / (double)Promotion.PerDay).ToString("0.#", c) + " of " + nextTierDays + " days";
+			return line;
 		}
 
 		public Rect SliderRect(int i)
@@ -758,6 +782,18 @@ namespace HiredHands.Core.Ui
 			if (m_btnRefresh.Contains(x, y) && View != null)
 				return Send(new Request { Kind = RequestKind.RosterQuery, BlockId = View.BlockId }, now);
 
+			if (View != null && m_btnLedger.Contains(x, y))
+			{
+				LedgerRequested = true;
+				return null;
+			}
+
+			if (View != null && m_btnMemorial.Contains(x, y))
+			{
+				MemorialRequested = true;
+				return null;
+			}
+
 			if (m_list.Contains(x, y) && View != null)
 			{
 				int index = (int)((y - m_list.Y + m_scroll) / RowHeight);
@@ -983,6 +1019,10 @@ namespace HiredHands.Core.Ui
 			Text(items, m_messageRect, CurrentHint(), SmallScale, m_messageIsWarning ? WarnText : DimText, TextAlign.Left);
 			Button(items, m_btnRefresh, "Refresh", View != null && !m_pending);
 			Button(items, m_btnClose, "Close", true);
+			if (View != null)
+				Button(items, m_btnLedger, "Ledger", true);
+			if (View != null)
+				Button(items, m_btnMemorial, "Memorial (" + View.MemorialLines.Count + ")", View.MemorialLines.Count > 0);
 			return items;
 		}
 
@@ -1012,7 +1052,8 @@ namespace HiredHands.Core.Ui
 			Text(items, new Rect(x, m_detail.Y, w, 0.035f), r.Name, TitleScale, TextColor, TextAlign.Left);
 			Text(items, new Rect(x, m_detail.Y + 0.04f, w, 0.028f), TitleOf(r) + "  -  " + StateLabel(r), BodyScale, TextColor, TextAlign.Left);
 			Text(items, new Rect(x, m_detail.Y + 0.068f, w, 0.028f), PlaceLine(r), SmallScale, DimText, TextAlign.Left);
-			Text(items, new Rect(x, m_detail.Y + 0.094f, w, 0.028f), "Hired from " + (string.IsNullOrEmpty(r.HiredFrom) ? "an NPC station" : r.HiredFrom) + " for " + r.Price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " SC", SmallScale, DimText, TextAlign.Left);
+			string hired = "Hired from " + (string.IsNullOrEmpty(r.HiredFrom) ? "an NPC station" : r.HiredFrom) + " for " + r.Price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " SC";
+			Text(items, new Rect(x, m_detail.Y + 0.094f, w, 0.028f), View != null && View.Wages ? WageLine(r, PayOf(r), NextTierDaysOf(r)) : hired, SmallScale, DimText, TextAlign.Left);
 
 			Button(items, m_btnAssign, View != null && View.BlockKind == PostKind.Bed ? "Bed here" : "Post here", AssignProblem() == null);
 			Button(items, m_btnWatch, "Watch " + (m_watch + 1) + " of " + Routine.Watches, WatchProblem() == null);
@@ -1064,6 +1105,18 @@ namespace HiredHands.Core.Ui
 			Button(items, m_btnApply, "Apply appearance", AppearanceProblem() == null);
 			if (r.State == CrewState.Deployed && m_models[m_modelIndex] != r.Model)
 				Text(items, new Rect(x, m_btnApply.Bottom + 0.008f, w, 0.026f), "A new model shows when " + r.Name + " next deploys; colour changes at once.", SmallScale, DimText, TextAlign.Left);
+		}
+
+		private int PayOf(CrewRecord r)
+		{
+			int v;
+			return View != null && View.Pay.TryGetValue(r.Id, out v) ? v : 0;
+		}
+
+		private int NextTierDaysOf(CrewRecord r)
+		{
+			int v;
+			return View != null && View.NextTierDays.TryGetValue(r.Id, out v) ? v : 0;
 		}
 
 		/// <summary>"Post: Turret 3   Bed: Bunk 2   Watch 2" for the detail pane.</summary>
@@ -1285,6 +1338,8 @@ namespace HiredHands.Core.Ui
 			m_messageRect = new Rect(p.X + pad, p.Bottom - bottomBar + 0.012f, p.W - (2f * pad), 0.028f);
 			m_btnClose = new Rect(p.Right - pad - 0.1f, p.Bottom - 0.048f, 0.1f, 0.036f);
 			m_btnRefresh = new Rect(m_btnClose.X - 0.11f, p.Bottom - 0.048f, 0.1f, 0.036f);
+			m_btnLedger = new Rect(m_btnRefresh.X - 0.11f, p.Bottom - 0.048f, 0.1f, 0.036f);
+			m_btnMemorial = new Rect(m_btnLedger.X - 0.15f, p.Bottom - 0.048f, 0.14f, 0.036f);
 		}
 
 		private void Button(List<DrawItem> items, Rect r, string label, bool enabled)

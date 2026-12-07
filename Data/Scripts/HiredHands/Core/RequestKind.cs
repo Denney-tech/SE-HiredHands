@@ -82,11 +82,15 @@ namespace HiredHands.Core
 		Broker = 26,
 
 		/// <summary>The leader's answer to the deals my squad's brokers proposed (<c>/hh deal yes|no</c>): <c>Flag</c>
-		/// is yes. With <c>CrewId</c>, the answer to that crew member's deal alone (a clicked prompt).</summary>
+		/// is yes. With <c>CrewId</c>, the answer to that crew member's deal alone (a clicked prompt), or with <c>Name</c>
+		/// "raise" to its raise alone (Phase 15); <c>Proposal</c> names the deal answered, and a stale answer is refused.</summary>
 		DealAnswer = 27,
 
 		/// <summary>I pressed Use on the character <c>BlockId</c>: if it is my faction's crew member, send me a
 		/// <see cref="CrewContact"/> for the quick menu.</summary>
 		Interact = 28,
+
+		/// <summary><c>/hh ledger</c> (Phase 15): my faction's crew ledger, today and yesterday.</summary>
+		Ledger = 29,
 	}
 }

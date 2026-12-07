@@ -62,6 +62,9 @@ Follow the global rule on running games first.
 - Server code validates every client request with `Core/Rules`, never trusting the client's view.
 - Never kick a faction's last member or an identity the roster doesn't own (`FactionOps.Kick`).
 - In code and text, "Mercenary" means only the combat-squad role. Everything else is "crew" or "crew member".
+- **Git:** work on a branch and open a pull request into `main` (user, 2026-12-07); the user merges. `main` has no
+  protection yet: GitHub's free plan protects only public repos, so add it (PR required, no force pushes or deletion,
+  admins included) when the repo goes public at release.
 
 ## Open work
 - **Crew roles, the server plugin and SE Offline-Server:** the approved plan is .claude/docs/crew-roles-plan.md.
@@ -86,8 +89,9 @@ Follow the global rule on running games first.
   like players (DESIGN.md "Survival"). Phase 12 done 2026-12-03: the Chef (DESIGN.md "Chef"). Phase 13 done 2026-12-05: the Farmer, with
   hunting and gathering on away teams (DESIGN.md "Farmer"). Phase 14 Broker done 2026-12-06: away teams and home duties
   (DESIGN.md "Broker"). Release prep done 2026-12-06 (private repo Denney-tech/SE-HiredHands; publishing waits on the user). Controls
-  on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Next: the user's in-game test pass (TESTING.md), then Phase 15
-  Wages (the plan); later, researched first: carrier fighters (the plan).
+  on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Phase 15 Wages done 2026-12-07 (DESIGN.md "Wages"). Next, once
+  PR #1 is merged: Phase 16 helmetless crew (the plan); the user's in-game test pass (TESTING.md) runs alongside.
+  Later, researched first: carrier fighters and RPG-style crew (the plan).
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario
   its own faction tag: one world holds the whole run, and a reused tag silently fails `CreateFaction`.

@@ -167,7 +167,23 @@ are offered.
    answers with `/hh deal yes|no`. If your base is docked to a station, it trades there in person instead. With no
    broker on duty, a chef orders meals and raw meat, a quartermaster kit supplies and an Agronomist seeds, without
    haggling and at double the fee: turn it on with their crew screen's **Ordering** button.
-10. **Death is permanent.** A crew member who is killed is gone, and their post is free again.
+10. **Death is permanent.** A crew member who is killed is gone, and their post is free again. Their name goes on
+   the faction's memorial (the crew screen's **Memorial** button), and their crewmates miss them for a while.
+11. **Wages.** Hiring costs half the offer's price; after that each crew member is paid 1 % of their tier's price a
+   day (a Guard 150 SC, an Elite 1,000 SC) from your **faction's** account at the start of each day (the world's
+   sun rotation, 2 hours by default). What the account can't pay is owed, and paid first at the next payday, as far
+   as funds allow.
+   - **Morale** rises with pay on time, a bed of their own, cooked meals, a drink on a break and won fights, and falls
+     with missed pay, hunger and crewmates' deaths. Content crew work up to 10 % faster (cooking, growing, haggling)
+     and joke on the radio; unhappy crew grumble, work slower and, after three bad days, give notice and leave the
+     next day unless things improve.
+   - **Their own money:** at their post, crew buy what their kit lacks when your stores have none, save up for the
+     next tier's gear, and buy coffee or cola for their breaks, all delivered from the nearest friendly station.
+   - **Promotion:** after 10 days on the job (40 for the third tier), and with the next tier's gear bought, they ask
+     for promotion and its raise: click **Yes** or **No** on the prompt, or say `/hh deal yes|no`. Refused, they're
+     less happy and ask again in 3 days.
+   - **Ledger:** each morning a crew member radios what crew cost and earned yesterday; `/hh ledger` and the crew
+     screen's **Ledger** button show today and yesterday. Turn all of this off with `Wages` in the settings.
 
 Crew left far from every player on a planet may be put on standby by the game. They return by themselves when
 any player, friend or foe, comes within range of their post, so they're there to meet raiders. They report
@@ -200,6 +216,7 @@ load. Edit it while the world is not running.
 | Element | Default | Meaning |
 |---|---|---|
 | PriceVariancePercent | 20 | Offers vary the tier's fee by up to this much |
+| Wages / HireFeePercent | true / 50 | Crew are paid daily and have morale, their own money and promotions; with wages on, hiring costs this share of the offer's price (0–100) |
 | OffersPerStation | 4 | Open hiring contracts per NPC station |
 | OfferRefreshMinutes | 30 | How often stations are topped up with offers |
 | MaxCrewPerFaction | 16 | Most crew a faction may employ |
@@ -237,7 +254,9 @@ Engineers, medics, quartermasters, mercenaries, miners, chefs and farmers need t
 | Farmer | 2 | Farmer 15k, Botanist 30k, Agronomist 60k | Pistol / MR-20 / MR-20; plots 4 / 8 / 16, growing 1.1 / 1.25 / 1.5 times as fast, +1 / +2 / +3 produce; foraging x2 / x3 / x4 within 100 / 150 / 200 m; the Agronomist plans crops and makes seeds |
 | Broker | 2 | Middleman 20k, Broker 40k, Arbitrageur 80k | Pistol; haggling 5 / 10 / 15 %, contract rewards +10 / +20 / +30 %, comparing 0 / 3 / all visited stations; the Arbitrageur arranges private deals |
 
-Each `<Tier>` has `Name`, `Price`, `OfferWeight` (6 / 3 / 1 by default, so offers come 60 / 30 / 10 %),
+Each `<Tier>` has `Name`, `Price`, `Wage` (credits a day; -1: 1 % of the price), `ExperienceDays` (days on the job
+before promotion into this tier; -1: 10 for the second tier, 40 for the third), `OfferWeight` (6 / 3 / 1 by default,
+so offers come 60 / 30 / 10 %),
 `BotSubtype` (the bot definition to spawn: `HH_Crew`, `HH_CrewArmored` or `HH_CrewHeavy`, which differ only in the
 suit they wear by default), `WeaponsContainer` (the loadout: one of this mod's `HH_Sidearm`, `HH_GuardLight`,
 `HH_GuardMedium`, `HH_GuardHeavy`, `HH_MercMedium`, `HH_MercHeavy`, `HH_MercElite`, any container type, or empty for
@@ -366,7 +385,13 @@ Events:
 - survival: `hungry`, `low-oxygen`, `low-hydrogen`, `irradiated` and `low-power` (detail: the level), `recharged`
   and `refilled` (detail: the block), `sheltering`, `falling-back` and `starving` (detail: where), `recovered`,
   `nowhere-to-recover`, `resupplied`
-  (detail: what was taken), and `ate` and `used` (detail: the item; no lines by default).
+  (detail: what was taken), and `ate` and `used` (detail: the item; no lines by default);
+- wages: `ledger-summary` (detail: yesterday's sums), `giving-notice`, `staying`, `quitting`, `raise-asked`,
+  `promoted`, `raise-refused`, `bought-own` (detail: what it bought itself), `crew-lost` and `remember` (detail: a
+  crewmate's first name; `remember` lines are said in free time for 5 days after a death).
+
+A line can also have `Mood="content"` or `Mood="unhappy"`: it is used only by crew in that mood (morale 70 and up,
+or under 30), and comes up twice as often as a plain line for them.
 
 Roles: `Security`, `Mercenary`, `Engineer`, `Medic`, `Quartermaster`, `Pilot`, `Miner`, `Chef`, `Farmer`, `Broker`. Texts may be up to 200
 characters; keep them short. Problems in a file (an unknown role, a line without an event, a second `{0}`) are skipped

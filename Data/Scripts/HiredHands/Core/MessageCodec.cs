@@ -20,13 +20,18 @@ namespace HiredHands.Core
 		private const string ContactTag = "K";
 		private const string DealTag = "D";
 		private const string DealClosedTag = "X";
+		private const string PayTag = "G";
+		private const string LedgerLineTag = "J";
+		private const string MemorialLineTag = "E";
+		private const string PageTag = "A";
+		private const string PageLineTag = "Z";
 
 		public static string EncodeRequest(Request q)
 		{
 			var sb = new StringBuilder();
 			TextCodec.Line(sb).Add(RequestTag).Add((int)q.Kind).Add(q.CrewId).Add(q.BlockId).Add(q.Model)
 				.Add(q.HasColor).Add(q.Hue).Add(q.Saturation).Add(q.Value).Add(q.Flag).Add(q.Watch).Add((int)q.Order)
-				.Add(q.X).Add(q.Y).Add(q.Z).Add(q.Name).Add(q.Speed).End();
+				.Add(q.X).Add(q.Y).Add(q.Z).Add(q.Name).Add(q.Speed).Add(q.Proposal).End();
 			return sb.ToString();
 		}
 
@@ -46,7 +51,7 @@ namespace HiredHands.Core
 			var sb = new StringBuilder();
 			TextCodec.Line(sb).Add(ViewTag).Add(v.FactionId).Add(v.FactionTag).Add(v.BlockId).Add(v.GridId)
 				.Add(v.GridName).Add(v.BlockProblem).Add(v.FactionCap).Add(v.GridCap).Add(v.CanManage)
-				.Add(string.Join(",", v.RoleGridCaps)).Add((int)v.BlockKind).Add(v.ViewerIdentityId).Add(v.MaxSquad).End();
+				.Add(string.Join(",", v.RoleGridCaps)).Add((int)v.BlockKind).Add(v.ViewerIdentityId).Add(v.MaxSquad).Add(v.Wages).End();
 			foreach (var r in v.Records)
 				RecordCodec.Write(sb, r);
 			foreach (var kv in v.Titles)
@@ -59,6 +64,17 @@ namespace HiredHands.Core
 				TextCodec.Line(sb).Add(LeaderTag).Add(kv.Key).Add(kv.Value).End();
 			foreach (var id in v.Orderers)
 				TextCodec.Line(sb).Add(OrdererTag).Add(id).End();
+			foreach (var kv in v.Pay)
+			{
+				int days;
+				v.NextTierDays.TryGetValue(kv.Key, out days);
+				TextCodec.Line(sb).Add(PayTag).Add(kv.Key).Add(kv.Value).Add(days).End();
+			}
+
+			foreach (string line in v.LedgerLines)
+				TextCodec.Line(sb).Add(LedgerLineTag).Add(line).End();
+			foreach (string line in v.MemorialLines)
+				TextCodec.Line(sb).Add(MemorialLineTag).Add(line).End();
 			return sb.ToString();
 		}
 
@@ -88,6 +104,16 @@ namespace HiredHands.Core
 			return sb.ToString();
 		}
 
+		/// <summary>A page of lines (<see cref="TextPage"/>).</summary>
+		public static string EncodePage(TextPage page)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(PageTag).Add(page.Title).End();
+			foreach (string line in page.Lines)
+				TextCodec.Line(sb).Add(PageLineTag).Add(line).End();
+			return sb.ToString();
+		}
+
 		/// <summary>The quick menu's answer to <see cref="RequestKind.Interact"/>.</summary>
 		public static string EncodeContact(CrewContact c)
 		{
@@ -97,24 +123,25 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>A deal a crew member proposed, for the player who may answer it (its <c>Until</c> is set on arrival).</summary>
-		public static string EncodeDeal(string crewId, string name, string text)
+		public static string EncodeDeal(string crewId, string name, string text, string kind = "", long proposal = 0)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).End();
+			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).Add(kind ?? string.Empty).Add(proposal).End();
 			return sb.ToString();
 		}
 
-		/// <summary>The crew member's deal closed: take its prompt away.</summary>
-		public static string EncodeDealClosed(string crewId)
+		/// <summary>The crew member's deal closed: take its prompt away (only the prompt of that proposal, when
+		/// <paramref name="proposal"/> isn't 0).</summary>
+		public static string EncodeDealClosed(string crewId, string kind = "", long proposal = 0)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).End();
+			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).Add(kind ?? string.Empty).Add(proposal).End();
 			return sb.ToString();
 		}
 
 		/// <summary>Returns a <see cref="Request"/>, a <see cref="RosterView"/>, a <see cref="ChatLine"/>, a notice
 		/// string, the ordered projector ids as a <c>HashSet&lt;long&gt;</c>, a <see cref="CrewContact"/>, a
-		/// <see cref="DealPrompt"/>, a <see cref="DealClosed"/>, or null for anything else.</summary>
+		/// <see cref="DealPrompt"/>, a <see cref="DealClosed"/>, a <see cref="TextPage"/>, or null for anything else.</summary>
 		public static object Decode(string text)
 		{
 			var rows = TextCodec.Parse(text);
@@ -142,6 +169,7 @@ namespace HiredHands.Core
 						BlockKind = ReadKind(TextCodec.ReadInt(head, 11)),
 						ViewerIdentityId = TextCodec.ReadLong(head, 12),
 						MaxSquad = TextCodec.ReadInt(head, 13),
+						Wages = TextCodec.ReadBool(head, 14),
 					};
 					for (int i = 1; i < rows.Count; i++)
 					{
@@ -161,6 +189,25 @@ namespace HiredHands.Core
 						if (row.Length >= 2 && row[0] == OrdererTag)
 						{
 							v.Orderers.Add(row[1]);
+							continue;
+						}
+
+						if (row.Length >= 4 && row[0] == PayTag)
+						{
+							v.Pay[row[1]] = TextCodec.ReadInt(row, 2);
+							v.NextTierDays[row[1]] = TextCodec.ReadInt(row, 3);
+							continue;
+						}
+
+						if (row.Length >= 2 && row[0] == LedgerLineTag)
+						{
+							v.LedgerLines.Add(row[1]);
+							continue;
+						}
+
+						if (row.Length >= 2 && row[0] == MemorialLineTag)
+						{
+							v.MemorialLines.Add(row[1]);
 							continue;
 						}
 
@@ -201,6 +248,17 @@ namespace HiredHands.Core
 
 				case ChatTag:
 					return new ChatLine { Author = TextCodec.Field(head, 1), Text = TextCodec.Field(head, 2) };
+				case PageTag:
+				{
+					var page = new TextPage { Title = TextCodec.Field(head, 1) };
+					for (int i = 1; i < rows.Count; i++)
+					{
+						if (rows[i].Length >= 2 && rows[i][0] == PageLineTag)
+							page.Lines.Add(rows[i][1]);
+					}
+
+					return page;
+				}
 				case ContactTag:
 					return new CrewContact
 					{
@@ -212,9 +270,9 @@ namespace HiredHands.Core
 						PostId = TextCodec.ReadLong(head, 6),
 					};
 				case DealTag:
-					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3) };
+					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3), Kind = TextCodec.Field(head, 4), Proposal = TextCodec.ReadLong(head, 5) };
 				case DealClosedTag:
-					return new DealClosed { CrewId = TextCodec.Field(head, 1) };
+					return new DealClosed { CrewId = TextCodec.Field(head, 1), Kind = TextCodec.Field(head, 2), Proposal = TextCodec.ReadLong(head, 3) };
 				case WeldOrdersTag:
 				{
 					var ids = new HashSet<long>();
@@ -236,7 +294,7 @@ namespace HiredHands.Core
 		private static Request DecodeRequest(string[] head)
 		{
 			int kind = TextCodec.ReadInt(head, 1);
-			if (kind < (int)RequestKind.RosterQuery || kind > (int)RequestKind.Interact)
+			if (kind < (int)RequestKind.RosterQuery || kind > (int)RequestKind.Ledger)
 				return null;
 			return new Request
 			{
@@ -256,6 +314,7 @@ namespace HiredHands.Core
 				Z = TextCodec.ReadDouble(head, 14),
 				Name = TextCodec.Field(head, 15),
 				Speed = TextCodec.ReadInt(head, 16),
+				Proposal = TextCodec.ReadLong(head, 17),
 			};
 		}
 

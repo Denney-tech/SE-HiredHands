@@ -21,13 +21,17 @@ namespace HiredHands.Core
 		public int Tier;
 		public string TierName = string.Empty;
 
+		/// <summary>The share of the price the fee was set at when posted (<see cref="Payroll.FeePercent"/>; 100 without
+		/// wages, and for offers saved before Phase 15): an open offer posted under another rule is replaced.</summary>
+		public int FeePercent = 100;
+
 		public static string WriteAll(IEnumerable<Offer> offers)
 		{
 			var sb = new StringBuilder();
 			foreach (var o in offers)
 			{
 				TextCodec.Line(sb).Add(Tag).Add(o.ContractId).Add(o.StationId).Add(o.StationName).Add(o.Name).Add(o.Price)
-					.Add((int)o.Role).Add(o.Tier).Add(o.TierName).End();
+					.Add((int)o.Role).Add(o.Tier).Add(o.TierName).Add(o.FeePercent).End();
 			}
 
 			return sb.ToString();
@@ -50,6 +54,7 @@ namespace HiredHands.Core
 					Role = CrewRoles.FromInt(TextCodec.ReadInt(row, 6)),
 					Tier = Math.Max(0, TextCodec.ReadInt(row, 7)),
 					TierName = TextCodec.Field(row, 8),
+					FeePercent = row.Length > 9 ? TextCodec.ReadInt(row, 9) : 100,
 				};
 				if (o.ContractId != 0)
 					list.Add(o);

@@ -12,5 +12,8 @@ namespace HiredHands.Core
 		public string Name = string.Empty;
 		public string Gender = string.Empty;
 		public List<string> Models = new List<string>();
+
+		/// <summary>Its mood (<see cref="Morale.MoodOf"/>): empty, content or unhappy.</summary>
+		public string Mood = string.Empty;
 	}
 }

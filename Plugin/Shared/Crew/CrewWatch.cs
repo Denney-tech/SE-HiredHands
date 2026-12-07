@@ -64,6 +64,15 @@ public static class CrewWatch
             Common.Logger.Error(e, "Order watch failed");
         }
 
+        try
+        {
+            PurseWatch.Update(now);
+        }
+        catch (Exception e)
+        {
+            Common.Logger.Error(e, "Purse watch failed");
+        }
+
         foreach (var pair in bots.GetAllBots())
         {
             if (pair.Value.BotActions is not HiredHandsCrewActions crew)

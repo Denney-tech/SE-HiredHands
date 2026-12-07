@@ -14,6 +14,7 @@ namespace Shared.Crew;
 public static class ModLink
 {
     private static MySession registeredSession;
+    private static long lastProposal;
 
     public static bool ModSeen { get; private set; }
 
@@ -33,11 +34,27 @@ public static class ModLink
         }
     }
 
+    /// <summary>Proposes a deal to the mod ("deal-offer"), numbered so the answer can name it; returns the number.</summary>
+    public static long Propose(long identityId, string text)
+    {
+        long number = ++lastProposal;
+        SendEvent(identityId, Brokerage.ProposeEvent, Brokerage.ProposalDetail(number, text));
+        return number;
+    }
+
     public static void SendEvent(long identityId, string eventName, string detail, string listener = "")
     {
         if (registeredSession == null || !ModSeen)
             return;
         MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.Event(identityId, eventName, detail, listener));
+    }
+
+    /// <summary>An amount for the faction's ledger (Phase 15), from the faction's own account; costs are negative. The
+    /// faction is named, so it is booked even when the crew member is gone by the time the mod reads it.</summary>
+    public static void Book(long identityId, long factionId, LedgerCategory category, long amount)
+    {
+        if (amount != 0)
+            SendEvent(identityId, Ledger.Event, Ledger.EventDetail(category, amount, factionId));
     }
 
     /// <summary>A crew body's levels, for its record (every 30 s, when the mod asks, and as the body goes).</summary>
@@ -64,6 +81,7 @@ public static class ModLink
         CrewRegistry.Clear();
         BrokerWatch.Clear();
         OrderWatch.Clear();
+        PurseWatch.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
     }
@@ -98,8 +116,8 @@ public static class ModLink
                 CrewRegistry.SupplyRequests.Ask(message.IdentityId, Sandbox.Game.World.MySession.Static?.ElapsedPlayTime.TotalSeconds ?? 0);
                 break;
             case PluginMessageKind.DealAnswer:
-                BrokerWatch.Answer(message.IdentityId, message.Ordered);
-                OrderWatch.Answer(message.IdentityId, message.Ordered);
+                BrokerWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
+                OrderWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
                 break;
             case PluginMessageKind.VitalsRequest:
                 // Answered at once: the mod reads the answer as soon as its request returns.
