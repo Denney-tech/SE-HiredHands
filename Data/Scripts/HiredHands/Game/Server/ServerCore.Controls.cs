@@ -62,9 +62,9 @@ namespace HiredHands.Game.Server
 
 		/// <summary>A crew member proposed a deal: the prompt goes to whoever may answer it, its squad's leader, or for
 		/// crew at a base the faction members who manage crew (any of them may answer; user, 2026-12-06).</summary>
-		private void SendDealPrompt(CrewRecord r, string text, string kind = "")
+		private void SendDealPrompt(CrewRecord r, string text, string kind = "", long proposal = 0)
 		{
-			string encoded = MessageCodec.EncodeDeal(r.Id, r.Name, text, kind);
+			string encoded = MessageCodec.EncodeDeal(r.Id, r.Name, text, kind, proposal);
 			if (r.InGroup)
 			{
 				ulong leader = MyAPIGateway.Players.TryGetSteamId(r.GroupLeaderIdentityId);

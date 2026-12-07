@@ -790,8 +790,8 @@ silently does nothing. So every assignment is recorded instead.
     - **Decisions** (user, 2026-12-07):
       - **Pay:** half the tier's price to hire, then 1% of the tier's price a day (Guard 7,500 + 150 a day, Elite
         50,000 + 1,000), from the faction's account at the start of each routine day (the sun rotation).
-      - **Unpaid:** the wage is owed and paid first at the next payday with money (not between paydays); each unpaid
-        day lowers morale more.
+      - **Unpaid:** the wage is owed and paid first at the next payday, as far as funds allow (not between paydays);
+        each unpaid day lowers morale more.
       - **Own money:** crew order missing kit items for themselves, save up for the next tier's gear, and buy drinks
         and snacks for their breaks.
       - **Quitting:** morale under 25 for 3 days: notice on the radio, gone the next day if still low.

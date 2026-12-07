@@ -960,9 +960,11 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
 - **Pay** (`Core/Payroll`): hiring costs `HireFeePercent` (50) of the offer's price; each tier's `Wage` (-1: 1% of
   its price; Guard 150, Elite 1,000 SC a day) is paid from the faction's account (`IMyFaction.RequestChangeBalance`)
   at the start of each routine day (`Payroll.DayIndex`: the sun rotation from the world's start; the ledger keeps the
-  last payday, state line "W"; a longer sun rotation since the save moves it back, so the next boundary pays). Owed
-  wages are paid only on paydays: first, all of them, then the day's, longest-serving first; what the account can't
-  cover is owed (record fields 53-54, `Balance` and `Owed`). The server logs "Payday for TAG: ...". Open hiring offers
+  last payday, state line "W"; a longer sun rotation since the save moves it back, so the next boundary pays, and
+  brings refused raises' waits (`Promotion.RebaseRetry`) and the memorial's dates onto the new count; the scenario
+  hook "newday" moves the clock itself). Owed wages are paid only on paydays, as far as funds allow: first, all of
+  them, then the day's, longest-serving first; what the account can't cover is owed (record fields 53-54, `Balance`
+  and `Owed`). The server logs "Payday for TAG: ...". Open hiring offers
   remember the fee rule they were posted under (`Offer.FeePercent`); the top-up withdraws and reposts those posted under
   another (offers from before wages).
 - **Morale** (`Core/Morale`, record field 55, 60 for new and old crew): each day's end drifts it a tenth of the way
@@ -971,12 +973,14 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
   a day), hungry or starving -4 (once a day), a target down +3 (two a day), a crewmate's death -10 in the same squad
   or grid, -4 elsewhere, a raise +10, refused -8. The plugin says what was eaten ("meal": cooked, ration or treat).
   Moods: content at 70+, unhappy under 30; lines with `Mood="content"` or `"unhappy"` are used only in that mood, and
-  twice as often as plain ones; a conversation part with mood lines is cast only to a speaker in that mood. Work speed: the chef's cooking, the farmer's growth and the broker's haggling move up
-  to 10% either way (`Morale.WorkPercent`: 100 at 60, 110 at 100, 90 at 0; the tools' own speeds are the game's).
+  twice as often as plain ones; a conversation part with mood lines is cast only to a speaker in that mood (the cast
+  backtracks, so an earlier part gives way). Work speed: the chef's cooking, the farmer's growth and the broker's
+  haggling move up to 10% either way (`Morale.WorkPercent`: 100 at 60, 110 at 100, 90 at 0; the tools' own speeds
+  are the game's).
 - **Quitting** (`Morale.Quitting`, fields 56-57): three days in a row ending under 25 and the crew member gives notice
   ("giving-notice"); still under 25 at the next, it quits ("quitting": the body goes, it leaves the faction, what is
-  owed is forgotten); a better day takes the notice back ("staying"). Notice, staying and quitting always reach the faction as a
-  notice too, not only on the radio. A faction's last member never quits.
+  owed is forgotten); a better day takes the notice back ("staying"). Notice, staying and quitting always reach the
+  faction as a notice too, not only on the radio. A faction's last member never quits.
 - **Experience and promotion** (`Core/Promotion`, fields 58-60): +1 day for each day's end assigned to a grid, +0.1
   for notable work (fights won, repairs, cooking, harvests, trades and the like; at most +0.5 a day). Tier 2 needs
   10 days, tier 3 40 (`ExperienceDays`, -1: those defaults). From halfway there, crew whose next tier carries better
@@ -987,20 +991,23 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
   the sender may answer waits (brokers in the squad with a deal open, else a base deal for a manager). Yes:
   the next tier, its wage, +10 morale, its suit from the next deployment ("promoted"). No: -8 and it asks again in 3
   days ("raise-refused"); unanswered within 2 minutes, it asks the next day.
-- **Own money** (`Crew/PurseWatch`, assignment fields 62-64: `Wages`, `Balance`, `Upgrade`): every 30 s a crew
-  member, at its post or out with a squad (a Mercenary is never posted), orders, from the nearest station of an NPC faction not hostile
-  to it at or under cost, one thing at a time: what its kit lacks that its base's stores have none of, then its
-  upgrade gear, then, when it isn't saving for gear and carries none, two drinks or snacks (`Morale.TreatSubtypes`:
-  Clang Cola, Cosmic Coffee, Fruit Pastry) with at most a quarter of its balance. The fee is the non-broker one
-  (double); the goods go into its own pack after the delivery delay, the station is paid on arrival and the mod
-  takes the cost from its balance ("bought-own" "cost|item|name|crew id", found by crew id); undelivered goods go back
-  unpaid. Kit meals it can eat whole at the food threshold come first. It spends its published balance less what it
-  was charged since (until the debit arrives), and pays on delivery only what that covers. It has a treat
-  on free time (Lounge) at most every 15 minutes. With wages on, base orderers no longer order crew kits.
-- **Ledger** (`Core/Ledger`, state lines "L"; kept with wages off too): today's and yesterday's sums per faction: wages, hiring, orders (base
-  deliveries), bought and sold (brokers' trades), contracts (deposits and rewards through a broker's account); the
-  plugin reports its amounts as "ledger" events naming the faction (the crew member may be gone when it is read). Each morning a broker, else a quartermaster, else the
-  longest-serving deployed crew member radios yesterday's summary ("ledger-summary"; nobody deployed: a notice).
+- **Own money** (`Crew/PurseWatch`, assignment fields 62-65: `Wages`, `Balance`, `Upgrade`, `Settled`): every 30 s a
+  crew member, at its post or out with a squad (a Mercenary is never posted), orders, from the nearest station of an
+  NPC faction not hostile to it at or under cost, one thing at a time: what its kit lacks that its base's stores have
+  none of, then its upgrade gear, then, when it isn't saving for gear and carries none, two drinks or snacks
+  (`Morale.TreatSubtypes`: Clang Cola, Cosmic Coffee, Fruit Pastry) with at most a quarter of its balance. The fee is
+  the non-broker one (double); the goods go into its own pack after the delivery delay, the station is paid on arrival
+  and the mod takes the cost from its balance ("bought-own" "cost|item|name|crew id|receipt", found by crew id);
+  undelivered goods go back unpaid. Kit meals it can eat whole at the food threshold come first. Receipts are
+  numbered; the mod puts the last one it took off in the next assignment (`Settled`, not saved), and the crew member
+  spends its published balance less the receipts still to come off (5 minutes at most), paying on delivery only what
+  that covers. It has a treat on free time (Lounge) at most every 15 minutes. With wages on, base orderers no longer
+  order crew kits.
+- **Ledger** (`Core/Ledger`, state lines "L"; kept with wages off too): today's and yesterday's sums per faction:
+  wages, hiring, orders (base deliveries), bought and sold (brokers' trades), contracts (deposits and rewards through
+  a broker's account); the plugin reports its amounts as "ledger" events naming the faction (the crew member may be
+  gone when it is read). Each morning a broker, else a quartermaster, else the longest-serving deployed crew member
+  radios yesterday's summary ("ledger-summary"; nobody deployed: a notice).
   `/hh ledger` (`RequestKind.Ledger` 29) and the crew screen's **Ledger** button show both days.
 - **Memorial** (`Core/Memorial`, state lines "R", the newest 50 a faction): name, tier and role, day and grid of each
   crew member killed. A crewmate near the death says "crew-lost"; for 5 days three in ten single banter lines
@@ -1036,8 +1043,10 @@ sends requests the server already checks.
   leader, or for crew at a base to the faction members who manage crew, and withdraws it when the deal closes
   (declined, bought, sold, arranged, contract taken, ordered). The prompts sit at the screen's right edge with Yes
   and No, the time left (2 minutes) and "Press Enter, then click": Rich HUD's cursor shows only when a mod asks, so
-  the mod asks while chat is open and a prompt waits. A click answers that crew member's deal alone
-  (`DealAnswer` with `CrewId`); `/hh deal` still answers the squad's or the oldest base deal.
+  the mod asks while chat is open and a prompt waits. Each proposal is numbered by the plugin ("deal-offer" detail
+  "number|text", `Brokerage.ProposalDetail`); a click answers that crew member's deal alone, and only while that
+  proposal is the one open (`DealAnswer` with `CrewId` and `Proposal`; else "That deal has closed."). `/hh deal` still
+  answers the squad's or the oldest base deal; the plugin ignores an answer naming another proposal.
 - **Item window** (`Core/ItemListModel`, `ItemWindow`): the crew screen's **Lists...** button on a broker (shown
   only with Rich HUD) opens a window with the wish list and the sell list, a search over every public item
   (display name or subtype, any case), at most 12 rows, and per row the stock with − and + (steps of 1, 10, 100,

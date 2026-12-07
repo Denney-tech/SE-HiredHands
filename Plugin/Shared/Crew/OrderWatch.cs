@@ -45,10 +45,11 @@ public static class OrderWatch
         InTransit.Clear();
     }
 
-    /// <summary>A faction manager's answer to the order this crew member proposed (<c>/hh deal yes|no</c>).</summary>
-    public static void Answer(long identityId, bool yes)
+    /// <summary>A faction manager's answer to the order this crew member proposed (<c>/hh deal yes|no</c>); an answer
+    /// naming another proposal (<paramref name="proposal"/> not 0) is late, and ignored.</summary>
+    public static void Answer(long identityId, bool yes, long proposal)
     {
-        if (!States.TryGetValue(identityId, out var s) || s.Pending == null)
+        if (!States.TryGetValue(identityId, out var s) || s.Pending == null || (proposal != 0 && proposal != s.Pending.Number))
             return;
         var order = s.Pending;
         s.Pending = null;
@@ -219,7 +220,7 @@ public static class OrderWatch
                 {
                     s.Pending = order;
                     s.Asked[id] = now;
-                    ModLink.SendEvent(a.IdentityId, Brokerage.ProposeEvent, Procurement.ProposalText(BrokerWatch.NameOf(id), n, unit, fee, StationName(o.Station), km, order.Seconds));
+                    order.Number = ModLink.Propose(a.IdentityId, Procurement.ProposalText(BrokerWatch.NameOf(id), n, unit, fee, StationName(o.Station), km, order.Seconds));
                 }
                 else
                 {
@@ -541,6 +542,7 @@ public static class OrderWatch
         public double Seconds;
         public double Km;
         public double Until;
+        public long Number;
     }
 
     private sealed class Delivery

@@ -21,7 +21,8 @@ namespace Shared.Crew;
 /// that its base's stores can't top up, the next tier's gear it saves for (<see cref="Assignment.Upgrade"/>), and drinks
 /// and snacks for its breaks. One order at a time, within its balance and its pack's room, with a delivery fee as when
 /// crew other than brokers order. On arrival the goods go into its own inventory, the station is paid, and the mod takes
-/// the cost from its balance ("bought-own"). Undelivered goods go back to the station unpaid.
+/// the cost from its balance ("bought-own", a numbered receipt the mod acknowledges in <see cref="Assignment.Settled"/>).
+/// Undelivered goods go back to the station unpaid.
 /// </summary>
 public static class PurseWatch
 {
@@ -36,9 +37,8 @@ public static class PurseWatch
 
     private static readonly List<Purchase> InTransit = new();
 
-    /// <summary>Charges delivered but not yet taken off the published balance: the balance they were charged against,
-    /// and their sum. Spending waits on them so a stale balance is never spent twice.</summary>
-    private static readonly Dictionary<string, (long Before, long Charged)> Unsettled = new();
+    /// <summary>Receipts delivered whose charge the mod hasn't yet taken off the published balance.</summary>
+    private static readonly Receipts Unsettled = new();
 
     private static readonly (KitItem Kind, string Type, string Subtype)[] KitItems =
     {
@@ -101,7 +101,7 @@ public static class PurseWatch
         if (body == null || body.IsDead || faction == null || body.GetInventory() is not MyInventory pack)
             return;
         var home = OrderWatch.HomeOf(a);
-        long purse = Purse(a);
+        long purse = Purse(a, now);
 
         // Gear it already carries is ticked off at no cost.
         foreach (string gear in Promotion.Split(a.Upgrade))
@@ -187,20 +187,9 @@ public static class PurseWatch
             .ToList();
     }
 
-    /// <summary>What it may spend: its published balance, less what it was charged since that the mod hasn't taken off
-    /// yet. A new balance (the debit arrived, or a payday) settles the charges.</summary>
-    private static long Purse(Assignment a)
-    {
-        if (!Unsettled.TryGetValue(a.CrewId, out var u))
-            return a.Balance;
-        if (a.Balance != u.Before)
-        {
-            Unsettled.Remove(a.CrewId);
-            return a.Balance;
-        }
-
-        return Math.Max(0, a.Balance - u.Charged);
-    }
+    /// <summary>What it may spend: its published balance, less the receipts the mod hasn't acknowledged yet
+    /// (<see cref="Assignment.Settled"/>).</summary>
+    private static long Purse(Assignment a, double now) => Unsettled.Available(a.CrewId, a.Balance, a.Settled, now);
 
     /// <summary>Puts the goods into its pack and has it pay; true when done with, false to try again (no room yet).</summary>
     private static bool Deliver(Purchase p, double now)
@@ -211,7 +200,7 @@ public static class PurseWatch
         int put = pack == null ? 0 : Math.Min(p.Amount, CrewInventory.Fits(pack, p.Item));
 
         // It pays on delivery, from what it holds now: what it can't pay for goes back.
-        long purse = a == null ? 0 : Purse(a);
+        long purse = a == null ? 0 : Purse(a, now);
         while (put > 0 && (p.Unit * put) + p.Fee > purse)
             put--;
         if (put > 0 && !pack.AddItems(put, (MyObjectBuilder_PhysicalObject)MyObjectBuilderSerializer.CreateNewObject(p.Item)))
@@ -228,11 +217,12 @@ public static class PurseWatch
         MyBankingSystem.ChangeBalance(p.StationFactionId, charge);
         if (put < p.Amount)
             Return(p, p.Amount - put);
-        Unsettled[p.CrewId] = Unsettled.TryGetValue(p.CrewId, out var u) && u.Before == a.Balance ? (u.Before, u.Charged + charge) : (a.Balance, charge);
+        long number = Unsettled.Add(p.CrewId, charge, now);
         string name = put > 1 ? put + " " + BrokerWatch.NameOf(p.Item) : BrokerWatch.NameOf(p.Item);
 
-        // The receipt names the crew member: its identity may change (a recall) before the mod reads it.
-        ModLink.SendEvent(a.IdentityId, BoughtOwnEvent, charge + "|" + p.Item + "|" + name + "|" + p.CrewId);
+        // The receipt names the crew member (its identity may change, a recall, before the mod reads it) and is numbered
+        // for the mod to acknowledge.
+        ModLink.SendEvent(a.IdentityId, BoughtOwnEvent, charge + "|" + p.Item + "|" + name + "|" + p.CrewId + "|" + number);
         return true;
     }
 

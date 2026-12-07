@@ -65,10 +65,11 @@ public static class BrokerWatch
         Logged.Clear();
     }
 
-    /// <summary>The leader's answer to the deal this broker proposed (<c>/hh deal yes|no</c>, through the mod).</summary>
-    public static void Answer(long brokerIdentityId, bool yes)
+    /// <summary>The leader's answer to the deal this broker proposed (<c>/hh deal yes|no</c>, through the mod). An
+    /// answer naming another proposal (<paramref name="proposal"/> not 0) is late, and ignored.</summary>
+    public static void Answer(long brokerIdentityId, bool yes, long proposal)
     {
-        if (!States.TryGetValue(brokerIdentityId, out var s) || s.Pending == null)
+        if (!States.TryGetValue(brokerIdentityId, out var s) || s.Pending == null || (proposal != 0 && proposal != s.Pending.Number))
             return;
         var p = s.Pending;
         s.Pending = null;
@@ -468,7 +469,7 @@ public static class BrokerWatch
         }
 
         s.Pending = deal;
-        ModLink.SendEvent(t.A.IdentityId, Brokerage.ProposeEvent, text);
+        deal.Number = ModLink.Propose(t.A.IdentityId, text);
         return true;
     }
 
@@ -566,6 +567,7 @@ public static class BrokerWatch
         public bool ForLeader;
         public string Name = string.Empty;
         public double Until;
+        public long Number;
 
         public void Run(Assignment a, bool answered)
         {

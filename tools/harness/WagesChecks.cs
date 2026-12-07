@@ -22,6 +22,8 @@ namespace HiredHands.Harness
             Stored();
             Screen();
             Prompts();
+            Settling();
+            Rebasing();
         }
 
         private static void Screen()
@@ -253,6 +255,18 @@ namespace HiredHands.Harness
             Check.That(script != null && script[0].Speaker == 1, "a part with an unhappy line goes to the unhappy speaker");
             Check.That(talks.Converse(new List<RadioSpeaker> { happy, new RadioSpeaker { Name = "Hap2", Role = CrewRole.Engineer, Mood = Morale.Content } }, 0, 0) == null,
                 "with nobody unhappy, it isn't held");
+
+            var reply = new RadioConversation { Name = "Reply" };
+            reply.Parts.Add(new RadioConversationPart());
+            reply.Parts.Add(new RadioConversationPart());
+            reply.Lines.Add(new RadioLineEntry { Part = 1, Text = "How's the pay?" });
+            reply.Lines.Add(new RadioLineEntry { Part = 2, Mood = Morale.Unhappy, Text = "What pay?" });
+            var replies = new RadioCatalog();
+            var rfile = new RadioLineFile();
+            rfile.Conversations.Add(reply);
+            replies.Add(rfile, "test", new List<string>());
+            var cast = replies.Converse(new List<RadioSpeaker> { sad, happy }, 0, 0);
+            Check.That(cast != null && cast[0].Speaker == 1 && cast[1].Speaker == 0, "an earlier part gives way when a later mood part needs its speaker");
         }
 
         private static void Stored()
@@ -283,6 +297,34 @@ namespace HiredHands.Harness
             Check.That(MessageCodec.Decode(MessageCodec.EncodeRequest(new Request { Kind = RequestKind.Ledger })) is Request q && q.Kind == RequestKind.Ledger, "and it travels");
         }
 
+        private static void Settling()
+        {
+            var r = new Receipts();
+            long first = r.Add("c", 800, 10);
+            Check.Equal(200L, r.Available("c", 1000, 0, 11), "a charge the mod hasn't taken off is held back");
+            Check.Equal(1000L, r.Available("c", 1000, first, 12), "once acknowledged it isn't, even when a payday put the balance back where it was");
+            long second = r.Add("c", 300, 20);
+            long third = r.Add("c", 100, 21);
+            Check.That(second > first && third > second, "receipts are numbered upward");
+            Check.Equal(500L, r.Available("c", 600, second, 22), "only the receipts after the acknowledged one are held");
+            Check.Equal(600L, r.Available("c", 600, 0, 21 + Receipts.WaitSeconds + 1), "a receipt never acknowledged stops holding money after a while");
+            Check.Equal(0L, r.Available("d", -5, 0, 0), "never below nothing");
+            var a = new Assignment { IdentityId = 9, CrewId = "c", Wages = true, Balance = 1000, Settled = 3 };
+            Check.Equal(3L, PluginProtocol.Parse(PluginProtocol.Assign(a)).Assignment.Settled, "the assignment carries the acknowledged receipt");
+        }
+
+        private static void Rebasing()
+        {
+            Check.Equal(13L, Promotion.RebaseRetry(103, 100, 10), "a refused raise keeps its wait on the new count (day 100 + 3 to day 10 + 3)");
+            Check.Equal(10L + Promotion.RetryDays, Promotion.RebaseRetry(500, 100, 10), "at most the retry wait");
+            Check.Equal(10L, Promotion.RebaseRetry(90, 100, 10), "a wait already over stays over");
+            Check.Equal(0L, Promotion.RebaseRetry(0, 100, 10), "and none stays none");
+            var m = new Memorial();
+            m.Add(new Fallen { FactionId = 1, Name = "Ada", Day = 98 });
+            m.Rebase(90);
+            Check.That(m.Of(1)[0].Day == 8 && Memorial.Line(m.Of(1)[0], 10).EndsWith("2 days ago"), "the dead keep their age when the day count moves back");
+        }
+
         private static void Prompts()
         {
             var prompts = new DealPrompts();
@@ -302,6 +344,23 @@ namespace HiredHands.Harness
             Check.That(sent.Kind == DealPrompts.RaiseKind && sent.Text == "Promotion?" && closed.Kind == DealPrompts.RaiseKind && closed.CrewId == "b", "the kind travels to the client");
             var plain = (DealPrompt)MessageCodec.Decode(MessageCodec.EncodeDeal("b", "Bea", "Buy?"));
             Check.Equal(string.Empty, plain.Kind, "a deal travels without one");
+
+            long number;
+            string text;
+            Brokerage.ReadProposal(Brokerage.ProposalDetail(17, "Buy 5 at 3|4 SC?"), out number, out text);
+            Check.That(number == 17 && text == "Buy 5 at 3|4 SC?", "a proposal's number and text read back");
+            Brokerage.ReadProposal("Buy 5?", out number, out text);
+            Check.That(number == 0 && text == "Buy 5?", "a detail without a number is all text");
+            var numbered = new DealPrompts();
+            numbered.Add("b", "Bea", "Buy?", 0, string.Empty, 17);
+            var click = DealPrompts.Answer(numbered.Open[0], true);
+            Check.Equal(17L, click.Proposal, "a click names the proposal");
+            var travelled = (Request)MessageCodec.Decode(MessageCodec.EncodeRequest(click));
+            Check.That(travelled.Proposal == 17 && travelled.Kind == RequestKind.DealAnswer, "and so does the request");
+            Check.Equal(17L, ((DealPrompt)MessageCodec.Decode(MessageCodec.EncodeDeal("b", "Bea", "Buy?", string.Empty, 17))).Proposal, "the prompt carries the number");
+            var toPlugin = PluginProtocol.Parse(PluginProtocol.DealAnswer(42, true, 17));
+            Check.That(toPlugin.Kind == PluginMessageKind.DealAnswer && toPlugin.Proposal == 17 && toPlugin.Ordered, "the plugin is told which proposal was answered");
+            Check.Equal(0L, PluginProtocol.Parse(PluginProtocol.DealAnswer(42, true)).Proposal, "a typed answer names none");
         }
     }
 }

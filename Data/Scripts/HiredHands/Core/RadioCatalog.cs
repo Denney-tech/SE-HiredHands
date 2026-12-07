@@ -423,33 +423,37 @@ namespace HiredHands.Core
 			return true;
 		}
 
-		/// <summary>One distinct speaker per part, trying speakers from <paramref name="start"/> on; null if a part
-		/// finds nobody.</summary>
+		/// <summary>One distinct speaker per part, trying speakers from <paramref name="start"/> on; null if no
+		/// assignment gives every part a speaker. An earlier part gives up its speaker when a later part needs it (at most
+		/// four parts, so trying every assignment is cheap).</summary>
 		private int[] Cast(RadioConversation c, List<RadioSpeaker> speakers, int start)
 		{
 			if (c.Parts.Count > speakers.Count)
 				return null;
 			var cast = new int[c.Parts.Count];
 			var used = new bool[speakers.Count];
-			for (int p = 0; p < c.Parts.Count; p++)
-			{
-				cast[p] = -1;
-				for (int n = 0; n < speakers.Count; n++)
-				{
-					int i = (start + n) % speakers.Count;
-					if (!used[i] && MayTake(c.Parts[p], speakers[i]) && MoodFits(c, p + 1, speakers[i]))
-					{
-						cast[p] = i;
-						used[i] = true;
-						break;
-					}
-				}
+			return CastFrom(c, speakers, start, 0, cast, used) ? cast : null;
+		}
 
-				if (cast[p] < 0)
-					return null;
+		/// <summary>Casts part <paramref name="p"/> and the ones after it; false when they can't all be cast.</summary>
+		private bool CastFrom(RadioConversation c, List<RadioSpeaker> speakers, int start, int p, int[] cast, bool[] used)
+		{
+			if (p == c.Parts.Count)
+				return true;
+			for (int n = 0; n < speakers.Count; n++)
+			{
+				int i = (start + n) % speakers.Count;
+				if (used[i] || !MayTake(c.Parts[p], speakers[i]) || !MoodFits(c, p + 1, speakers[i]))
+					continue;
+				cast[p] = i;
+				used[i] = true;
+				if (CastFrom(c, speakers, start, p + 1, cast, used))
+					return true;
+				used[i] = false;
 			}
 
-			return cast;
+			cast[p] = -1;
+			return false;
 		}
 
 		private bool MayTake(RadioConversationPart part, RadioSpeaker speaker)

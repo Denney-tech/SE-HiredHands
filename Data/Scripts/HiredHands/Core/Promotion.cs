@@ -123,6 +123,17 @@ namespace HiredHands.Core
 			return experience >= daysNeeded * PerDay && gearMissing == 0 && today >= raiseAfterDay;
 		}
 
+		/// <summary>A refused raise's next day after the routine clock moved back from <paramref name="oldDay"/> to
+		/// <paramref name="newDay"/> (a longer sun rotation): the wait left, at most <see cref="RetryDays"/>, from the new day;
+		/// a wait already over stays over.</summary>
+		public static long RebaseRetry(long raiseAfterDay, long oldDay, long newDay)
+		{
+			long left = raiseAfterDay - oldDay;
+			if (left <= 0)
+				return Math.Min(raiseAfterDay, newDay);
+			return newDay + Math.Min(left, RetryDays);
+		}
+
 		/// <summary>The deal prompt's words.</summary>
 		public static string AskText(string tierName, int wage, int currentWage)
 		{

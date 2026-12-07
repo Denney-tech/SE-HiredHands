@@ -95,7 +95,9 @@ namespace HiredHands.Game.Server
 		{
 			if (r.State != CrewState.Deployed || r.IdentityId == 0)
 				return;
-			m_plugin.Publish(CrewAssignment.From(r, m_settings, ActivityNow(r), LeaderGrid(r), HaulGrid(r)));
+			var a = CrewAssignment.From(r, m_settings, ActivityNow(r), LeaderGrid(r), HaulGrid(r));
+			a.Settled = SettledOf(r.Id);
+			m_plugin.Publish(a);
 		}
 
 		/// <summary>The crew member of the faction whose post (or bed) the block is, or empty.</summary>
@@ -334,6 +336,9 @@ namespace HiredHands.Game.Server
 				{
 					if (m_ledger.Day < 0)
 						m_ledger.Roll(Today());
+
+					// The clock itself moves on, so the normal ticks after agree with it.
+					m_hookDays += m_ledger.Day + 1 - Today();
 					Log.Info("Hook: new day " + (m_ledger.Day + 1) + ".");
 					NewDay(m_ledger.Day + 1);
 					return;

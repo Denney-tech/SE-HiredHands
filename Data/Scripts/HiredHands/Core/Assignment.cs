@@ -156,6 +156,10 @@ namespace HiredHands.Core
 
 		public string Upgrade = string.Empty;
 
+		/// <summary>The number of the last "bought-own" receipt the mod has taken off <see cref="Balance"/> (not saved: the
+		/// plugin's receipts start again with the session). Charges with higher numbers are still to come off.</summary>
+		public long Settled;
+
 		public bool InEscort
 		{
 			get { return VipIdentityId != 0; }

@@ -183,7 +183,7 @@ namespace HiredHands.Game.Server
 					if (r != null && q.Name == DealPrompts.RaiseKind)
 						AnswerNamedRaise(sender, faction, mayManage, identity, q.Flag, r);
 					else
-						HandleDealAnswer(sender, faction, mayManage, identity, q.Flag, r);
+						HandleDealAnswer(sender, faction, mayManage, identity, q.Flag, r, q.Proposal);
 					return;
 				case RequestKind.Interact:
 					HandleInteract(sender, faction, mayManage, identity, q.BlockId);

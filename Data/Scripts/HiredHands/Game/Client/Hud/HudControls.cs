@@ -137,7 +137,7 @@ namespace HiredHands.Game.Client.Hud
 		{
 			if (!Ready || p == null)
 				return false;
-			m_prompts.Add(p.CrewId, p.Name, p.Text, now, p.Kind);
+			m_prompts.Add(p.CrewId, p.Name, p.Text, now, p.Kind, p.Proposal);
 			string about = p.Kind == DealPrompts.RaiseKind ? "promotion" : "a deal";
 			MyAPIGateway.Utilities.ShowNotification(p.Name + " asks about " + about + ": press Enter to answer.", 5000);
 			return true;

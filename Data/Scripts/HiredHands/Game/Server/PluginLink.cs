@@ -70,10 +70,10 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>Passes the leader's answer to a broker's proposed deal to the plugin (Phase 14).</summary>
-		public void AnswerDeal(long brokerIdentityId, bool yes)
+		public void AnswerDeal(long brokerIdentityId, bool yes, long proposal)
 		{
 			if (m_handshake.Ready)
-				MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(brokerIdentityId, yes));
+				MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(brokerIdentityId, yes, proposal));
 		}
 
 		/// <summary>Tells the plugin an identity Hired Hands used for crew (its ownership pass).</summary>

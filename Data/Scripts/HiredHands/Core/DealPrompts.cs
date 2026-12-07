@@ -32,7 +32,7 @@ namespace HiredHands.Core
 		/// <summary>The answer to send: yes or no to that crew member's deal.</summary>
 		public static Request Answer(DealPrompt p, bool yes)
 		{
-			return new Request { Kind = RequestKind.DealAnswer, CrewId = p != null ? p.CrewId : string.Empty, Name = p != null ? p.Kind ?? string.Empty : string.Empty, Flag = yes };
+			return new Request { Kind = RequestKind.DealAnswer, CrewId = p != null ? p.CrewId : string.Empty, Name = p != null ? p.Kind ?? string.Empty : string.Empty, Proposal = p != null ? p.Proposal : 0, Flag = yes };
 		}
 
 		/// <summary>"1:45" left.</summary>
@@ -42,12 +42,12 @@ namespace HiredHands.Core
 			return (s / 60).ToString(CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
 		}
 
-		public void Add(string crewId, string name, string text, float now, string kind = "")
+		public void Add(string crewId, string name, string text, float now, string kind = "", long proposal = 0)
 		{
 			if (string.IsNullOrEmpty(crewId))
 				return;
 			Close(crewId, kind);
-			m_open.Add(new DealPrompt { CrewId = crewId, Name = name ?? string.Empty, Text = text ?? string.Empty, Kind = kind ?? string.Empty, Until = now + AnswerSeconds });
+			m_open.Add(new DealPrompt { CrewId = crewId, Name = name ?? string.Empty, Text = text ?? string.Empty, Kind = kind ?? string.Empty, Proposal = proposal, Until = now + AnswerSeconds });
 			while (m_open.Count > MaxShown)
 				m_open.RemoveAt(0);
 		}

@@ -55,6 +55,16 @@ namespace HiredHands.Core
 			}
 		}
 
+		/// <summary>Moves every death <paramref name="days"/> earlier: the routine clock moved back that far (a longer
+		/// sun rotation), and the dead keep their age in days.</summary>
+		public void Rebase(long days)
+		{
+			if (days <= 0)
+				return;
+			foreach (var f in m_fallen)
+				f.Day -= days;
+		}
+
 		/// <summary>A faction's dead, newest first.</summary>
 		public List<Fallen> Of(long factionId)
 		{

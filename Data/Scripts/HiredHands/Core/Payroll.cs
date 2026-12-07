@@ -7,7 +7,7 @@ namespace HiredHands.Core
 	/// Wages (Phase 15; user, 2026-12-07). With wages on, hiring costs <see cref="Settings.HireFeePercent"/> of the
 	/// offer's price, and each crew member is paid its tier's daily wage (1% of the tier's price unless set) from the
 	/// faction's account at the start of each routine day (the world's sun rotation). What the account can't cover is
-	/// owed and paid first at the next payday the account can cover it.
+	/// owed and paid first at the next payday, as far as funds allow (the rest stays owed).
 	/// </summary>
 	public static class Payroll
 	{

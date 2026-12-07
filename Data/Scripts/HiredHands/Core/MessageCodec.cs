@@ -29,7 +29,7 @@ namespace HiredHands.Core
 			var sb = new StringBuilder();
 			TextCodec.Line(sb).Add(RequestTag).Add((int)q.Kind).Add(q.CrewId).Add(q.BlockId).Add(q.Model)
 				.Add(q.HasColor).Add(q.Hue).Add(q.Saturation).Add(q.Value).Add(q.Flag).Add(q.Watch).Add((int)q.Order)
-				.Add(q.X).Add(q.Y).Add(q.Z).Add(q.Name).Add(q.Speed).End();
+				.Add(q.X).Add(q.Y).Add(q.Z).Add(q.Name).Add(q.Speed).Add(q.Proposal).End();
 			return sb.ToString();
 		}
 
@@ -111,10 +111,10 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>A deal a crew member proposed, for the player who may answer it (its <c>Until</c> is set on arrival).</summary>
-		public static string EncodeDeal(string crewId, string name, string text, string kind = "")
+		public static string EncodeDeal(string crewId, string name, string text, string kind = "", long proposal = 0)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).Add(kind ?? string.Empty).End();
+			TextCodec.Line(sb).Add(DealTag).Add(crewId).Add(name).Add(text).Add(kind ?? string.Empty).Add(proposal).End();
 			return sb.ToString();
 		}
 
@@ -246,7 +246,7 @@ namespace HiredHands.Core
 						PostId = TextCodec.ReadLong(head, 6),
 					};
 				case DealTag:
-					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3), Kind = TextCodec.Field(head, 4) };
+					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3), Kind = TextCodec.Field(head, 4), Proposal = TextCodec.ReadLong(head, 5) };
 				case DealClosedTag:
 					return new DealClosed { CrewId = TextCodec.Field(head, 1), Kind = TextCodec.Field(head, 2) };
 				case WeldOrdersTag:
@@ -290,6 +290,7 @@ namespace HiredHands.Core
 				Z = TextCodec.ReadDouble(head, 14),
 				Name = TextCodec.Field(head, 15),
 				Speed = TextCodec.ReadInt(head, 16),
+				Proposal = TextCodec.ReadLong(head, 17),
 			};
 		}
 

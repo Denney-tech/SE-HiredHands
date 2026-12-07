@@ -14,6 +14,7 @@ namespace Shared.Crew;
 public static class ModLink
 {
     private static MySession registeredSession;
+    private static long lastProposal;
 
     public static bool ModSeen { get; private set; }
 
@@ -31,6 +32,14 @@ public static class ModLink
             MyAPIGateway.Utilities.RegisterMessageHandler(PluginProtocol.ToPluginChannel, OnMessage);
             registeredSession = session;
         }
+    }
+
+    /// <summary>Proposes a deal to the mod ("deal-offer"), numbered so the answer can name it; returns the number.</summary>
+    public static long Propose(long identityId, string text)
+    {
+        long number = ++lastProposal;
+        SendEvent(identityId, Brokerage.ProposeEvent, Brokerage.ProposalDetail(number, text));
+        return number;
     }
 
     public static void SendEvent(long identityId, string eventName, string detail, string listener = "")
@@ -107,8 +116,8 @@ public static class ModLink
                 CrewRegistry.SupplyRequests.Ask(message.IdentityId, Sandbox.Game.World.MySession.Static?.ElapsedPlayTime.TotalSeconds ?? 0);
                 break;
             case PluginMessageKind.DealAnswer:
-                BrokerWatch.Answer(message.IdentityId, message.Ordered);
-                OrderWatch.Answer(message.IdentityId, message.Ordered);
+                BrokerWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
+                OrderWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
                 break;
             case PluginMessageKind.VitalsRequest:
                 // Answered at once: the mod reads the answer as soon as its request returns.

@@ -20,6 +20,10 @@ namespace HiredHands.Game.Server
 		/// <summary>The deals crew have proposed and nobody has answered yet: when, by the crew member's identity.</summary>
 		private readonly Dictionary<long, int> m_openDeals = new Dictionary<long, int>();
 
+		/// <summary>The number of each open deal (<see cref="Brokerage.ProposalDetail"/>), by the crew member's identity:
+		/// answers name it, so a late answer never settles a newer deal.</summary>
+		private readonly Dictionary<long, long> m_openProposals = new Dictionary<long, long>();
+
 		/// <summary><c>/hh broker</c>, <c>/hh want</c>, <c>/hh sell</c>: for the crew member named (the crew screen),
 		/// else every broker in the sender's squad, else the brokers posted on the grid the sender aims at.</summary>
 		private void HandleBroker(ulong sender, IMyFaction faction, bool mayManage, CrewRecord named, long identity, Request q)
@@ -100,10 +104,10 @@ namespace HiredHands.Game.Server
 		/// <c>/hh deal yes|no</c>: passed to the plugin for every broker in the sender's squad with a deal waiting. With
 		/// none, a faction manager answers the oldest deal a crew member at a base proposed (user, 2026-12-06: any faction
 		/// manager), and with no such deal the oldest open raise the sender may answer (Phase 15). A clicked prompt names
-		/// its crew member (<paramref name="named"/>), and the answer goes to that one's deal alone (a raise's prompt is
-		/// answered by <see cref="AnswerNamedRaise"/>).
+		/// its crew member (<paramref name="named"/>) and the proposal (<paramref name="proposal"/>), and the answer goes
+		/// to that deal alone while it is still open (a raise's prompt is answered by <see cref="AnswerNamedRaise"/>).
 		/// </summary>
-		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord named)
+		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord named, long proposal)
 		{
 			if (!m_plugin.Handshake.Ready)
 			{
@@ -115,7 +119,7 @@ namespace HiredHands.Game.Server
 
 			if (named != null)
 			{
-				AnswerNamedDeal(sender, faction, mayManage, identity, yes, named);
+				AnswerNamedDeal(sender, faction, mayManage, identity, yes, named, proposal);
 				return;
 			}
 
@@ -124,10 +128,7 @@ namespace HiredHands.Game.Server
 			if (brokers.Count > 0)
 			{
 				foreach (var b in brokers)
-				{
-					m_openDeals.Remove(b.IdentityId);
-					m_plugin.AnswerDeal(b.IdentityId, yes);
-				}
+					PassAnswer(b.IdentityId, yes);
 
 				return;
 			}
@@ -154,28 +155,44 @@ namespace HiredHands.Game.Server
 				return;
 			}
 
-			m_openDeals.Remove(oldest.IdentityId);
-			m_plugin.AnswerDeal(oldest.IdentityId, yes);
+			PassAnswer(oldest.IdentityId, yes);
 			Reply(sender, "Passed your " + (yes ? "yes" : "no") + " to " + oldest.Name + ".");
 		}
 
-		/// <summary>A clicked prompt's answer: the crew member must be in the sender's squad, or at a base with a deal
-		/// open and the sender one who manages crew.</summary>
-		private void AnswerNamedDeal(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord r)
+		/// <summary>A clicked prompt's answer: the crew member must be in the sender's squad, or at a base and the sender
+		/// one who manages crew; and the deal clicked must still be the one open.</summary>
+		private void AnswerNamedDeal(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord r, long proposal)
 		{
 			string p = null;
 			if (r.FactionId != faction.FactionId || r.IdentityId == 0)
 				p = "That crew member isn't yours.";
 			else if (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage)
 				p = r.InGroup ? r.Name + " answers to the leader of their squad." : "Only your faction's leaders answer for the crew at your bases.";
+			else if (!DealOpen(r.IdentityId) || (proposal != 0 && proposal != ProposalOf(r.IdentityId)))
+				p = "That deal has closed.";
 			if (p != null)
 			{
 				Reply(sender, p);
 				return;
 			}
 
-			m_openDeals.Remove(r.IdentityId);
-			m_plugin.AnswerDeal(r.IdentityId, yes);
+			PassAnswer(r.IdentityId, yes);
+		}
+
+		/// <summary>Passes the answer to the crew member's open deal to the plugin, naming the proposal, and closes it here.</summary>
+		private void PassAnswer(long identityId, bool yes)
+		{
+			long number = ProposalOf(identityId);
+			m_openDeals.Remove(identityId);
+			m_openProposals.Remove(identityId);
+			m_plugin.AnswerDeal(identityId, yes, number);
+		}
+
+		/// <summary>The number of the crew member's open deal; 0 when unknown.</summary>
+		private long ProposalOf(long identityId)
+		{
+			long number;
+			return m_openProposals.TryGetValue(identityId, out number) ? number : 0;
 		}
 
 		/// <summary>Whether a deal the crew member proposed is still waiting (proposed in the last 2 minutes, not closed).</summary>
@@ -239,15 +256,27 @@ namespace HiredHands.Game.Server
 				|| e.EventName == Brokerage.ArrangedEvent || e.EventName == Brokerage.ContractTakenEvent || e.EventName == Procurement.OrderedEvent;
 			if (!proposed && !closed)
 				return;
+			long number = 0;
 			if (proposed)
+			{
+				// The radio and the prompt say only the text.
+				string text;
+				Brokerage.ReadProposal(e.Detail, out number, out text);
+				e.Detail = text;
 				m_openDeals[e.IdentityId] = m_tick;
+				m_openProposals[e.IdentityId] = number;
+			}
 			else
+			{
 				m_openDeals.Remove(e.IdentityId);
+				m_openProposals.Remove(e.IdentityId);
+			}
+
 			var r = m_roster.FindByIdentity(e.IdentityId);
 			if (r == null)
 				return;
 			if (proposed)
-				SendDealPrompt(r, e.Detail);
+				SendDealPrompt(r, e.Detail, string.Empty, number);
 			else
 				SendDealClosed(r);
 		}

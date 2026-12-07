@@ -43,17 +43,14 @@ namespace HiredHands.Game.Server
 		private readonly Dictionary<string, int> m_bonusToday = new Dictionary<string, int>();
 		private readonly HashSet<string> m_hungryToday = new HashSet<string>();
 
+		/// <summary>The last "bought-own" receipt taken off each crew member's balance (<see cref="Assignment.Settled"/>).</summary>
+		private readonly Dictionary<string, long> m_settled = new Dictionary<string, long>();
+
 		/// <summary>Crew asking for a raise, and the tick their prompt closes.</summary>
 		private readonly Dictionary<string, int> m_raises = new Dictionary<string, int>();
 
-		/// <summary>The routine day now (the payday's clock).</summary>
-		private static long Today()
-		{
-			double dayMinutes = MyAPIGateway.Session.SessionSettings.SunRotationIntervalMinutes;
-			if (dayMinutes <= 0)
-				dayMinutes = DefaultDayMinutes;
-			return Payroll.DayIndex(MyAPIGateway.Session.ElapsedPlayTime.TotalSeconds, dayMinutes);
-		}
+		/// <summary>Days the scenario hook added to the routine clock ("newday").</summary>
+		private long m_hookDays;
 
 		private static void Bump(Dictionary<string, int> counts, string id, int by)
 		{
@@ -81,6 +78,15 @@ namespace HiredHands.Game.Server
 			return parts.Length >= 4 ? parts[3] : string.Empty;
 		}
 
+		/// <summary>The routine day now (the payday's clock), plus any days the scenario hook added.</summary>
+		private long Today()
+		{
+			double dayMinutes = MyAPIGateway.Session.SessionSettings.SunRotationIntervalMinutes;
+			if (dayMinutes <= 0)
+				dayMinutes = DefaultDayMinutes;
+			return Payroll.DayIndex(MyAPIGateway.Session.ElapsedPlayTime.TotalSeconds, dayMinutes) + m_hookDays;
+		}
+
 		/// <summary>The hire fee for an offer at <paramref name="price"/> (the whole price without wages).</summary>
 		private int HireFee(int price)
 		{
@@ -96,7 +102,7 @@ namespace HiredHands.Game.Server
 			else if (today > m_ledger.Day)
 				NewDay(today);
 			else if (today < m_ledger.Day)
-				m_ledger.Rebase(today); // a longer sun rotation since the save: pay at the next boundary, not when the old count catches up
+				RebaseDays(today);
 
 			if (m_raises.Count == 0)
 				return;
@@ -112,6 +118,18 @@ namespace HiredHands.Game.Server
 					SendDealClosed(r, DealPrompts.RaiseKind);
 				}
 			}
+		}
+
+		/// <summary>The routine clock is behind the saved day (a longer sun rotation since the save): pay at the next
+		/// boundary, not when the old count catches up, and bring day-stamped waits and deaths onto the new count.</summary>
+		private void RebaseDays(long today)
+		{
+			long old = m_ledger.Day;
+			m_ledger.Rebase(today);
+			m_memorial.Rebase(old - today);
+			foreach (var r in m_roster.All)
+				r.RaiseAfterDay = Promotion.RebaseRetry(r.RaiseAfterDay, old, today);
+			Log.Info("The routine day moved back from " + old + " to " + today + " (a longer sun rotation).");
 		}
 
 		private void NewDay(long today)
@@ -348,7 +366,15 @@ namespace HiredHands.Game.Server
 			return false;
 		}
 
-		/// <summary>"cost|item id|name|crew id": the crew member paid for something delivered to it; next-tier gear is noted.</summary>
+		/// <summary>The number of the last receipt taken off the crew member's balance (<see cref="Assignment.Settled"/>).</summary>
+		private long SettledOf(string crewId)
+		{
+			long n;
+			return m_settled.TryGetValue(crewId, out n) ? n : 0;
+		}
+
+		/// <summary>"cost|item id|name|crew id|receipt": the crew member paid for something delivered to it; next-tier gear
+		/// is noted, and the receipt acknowledged in its next assignment.</summary>
 		private void BoughtOwn(CrewRecord r, string detail)
 		{
 			var parts = (detail ?? string.Empty).Split('|');
@@ -356,6 +382,9 @@ namespace HiredHands.Game.Server
 			if (parts.Length < 3 || !long.TryParse(parts[0], out cost) || cost < 0)
 				return;
 			r.Balance = Math.Max(0, r.Balance - cost);
+			long receipt;
+			if (parts.Length >= 5 && long.TryParse(parts[4], out receipt) && receipt > SettledOf(r.Id))
+				m_settled[r.Id] = receipt;
 			if (r.Tier + 1 < m_settings.TierCount(r.Role)
 				&& Promotion.NextGear(m_settings.Tier(r.Role, r.Tier), m_settings.Tier(r.Role, r.Tier + 1)).Contains(parts[1]))
 			{

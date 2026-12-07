@@ -34,6 +34,28 @@ namespace HiredHands.Core
 
 		private static readonly char[] Space = { ' ' };
 
+		/// <summary>A "deal-offer" event's detail: the proposal's number (the plugin's, never 0), then its text. An
+		/// answer names the number, so a late answer never settles a newer deal from the same crew member.</summary>
+		public static string ProposalDetail(long number, string text)
+		{
+			return number + "|" + (text ?? string.Empty);
+		}
+
+		/// <summary>Reads <see cref="ProposalDetail"/>; a detail without a number is all text, number 0.</summary>
+		public static void ReadProposal(string detail, out long number, out string text)
+		{
+			string d = detail ?? string.Empty;
+			int bar = d.IndexOf('|');
+			if (bar > 0 && long.TryParse(d.Substring(0, bar), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out number))
+			{
+				text = d.Substring(bar + 1);
+				return;
+			}
+
+			number = 0;
+			text = d;
+		}
+
 		/// <summary>What a broker pays after haggling <paramref name="percent"/> off (buying) or gets after haggling it on
 		/// (selling).</summary>
 		public static long Haggled(int price, int percent, bool buying)

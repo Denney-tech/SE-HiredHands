@@ -207,7 +207,18 @@ namespace HiredHands.Scenarios
             if (!Check(Has(Brokerage.ProposeEvent) && !Has(Procurement.OrderedEvent), "on Ask it proposes the order first (" + Reports() + ")"))
                 yield break;
             Check(station.StoreItems.First(s => s.Id == 2).Amount == 20, "and holds nothing before the answer");
-            MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(Identity, true));
+            long number;
+            string text;
+            Brokerage.ReadProposal(Events.Last(e => e.EventName == Brokerage.ProposeEvent).Detail, out number, out text);
+            if (!Check(number > 0 && text.Length > 0, "the proposal is numbered (" + number + ")"))
+                yield break;
+
+            // An answer naming another proposal (a late one) is ignored: the order stays open.
+            MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(Identity, true, number + 1));
+            yield return 120;
+            if (!Check(!Has(Procurement.OrderedEvent) && !Has(Brokerage.DeclinedEvent), "an answer naming another proposal changes nothing"))
+                yield break;
+            MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(Identity, true, number));
             for (int i = 0; i < 1200 && !Has(Procurement.DeliveredEvent); i += 30)
                 yield return 30;
             Check(Has(Procurement.OrderedEvent) && Has(Procurement.DeliveredEvent) && CargoCount(Medkit) == 5, "after a yes it orders and receives the 5 Medkits (" + CargoCount(Medkit) + ")");

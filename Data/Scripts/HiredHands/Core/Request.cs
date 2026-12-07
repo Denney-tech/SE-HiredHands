@@ -27,5 +27,8 @@ namespace HiredHands.Core
 		public double Z;
 		public string Name = string.Empty;
 		public int Speed;
+
+		/// <summary>DealAnswer: the number of the proposal answered (<see cref="DealPrompt.Proposal"/>; 0 when typed).</summary>
+		public long Proposal;
 	}
 }
