@@ -143,9 +143,9 @@ namespace HiredHands.Game.Client.Hud
 			return true;
 		}
 
-		public void OnDealClosed(string crewId, string kind)
+		public void OnDealClosed(string crewId, string kind, long proposal)
 		{
-			m_prompts.Close(crewId, kind);
+			m_prompts.Close(crewId, kind, proposal);
 		}
 
 		/// <summary>Opens the broker's item window (the crew screen's Lists button).</summary>

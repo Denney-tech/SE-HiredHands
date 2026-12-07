@@ -153,7 +153,14 @@ namespace HiredHands.Game.Client
 			var closed = msg as DealClosed;
 			if (closed != null)
 			{
-				m_hud.OnDealClosed(closed.CrewId, closed.Kind);
+				m_hud.OnDealClosed(closed.CrewId, closed.Kind, closed.Proposal);
+				return;
+			}
+
+			var page = msg as TextPage;
+			if (page != null)
+			{
+				m_hud.OpenText(page.Title, page.Lines);
 				return;
 			}
 

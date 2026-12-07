@@ -295,20 +295,26 @@ namespace HiredHands.Harness
             Check.That(!off.Wages && off.Balance == 0 && off.Upgrade.Length == 0 && off.CookSpeedPercent == 100, "wages off: no pay, no shopping, no speed change");
             Check.Equal(29, (int)RequestKind.Ledger, "/hh ledger is request 29");
             Check.That(MessageCodec.Decode(MessageCodec.EncodeRequest(new Request { Kind = RequestKind.Ledger })) is Request q && q.Kind == RequestKind.Ledger, "and it travels");
+            var page = new TextPage { Title = "Crew ledger: HH" };
+            page.Lines.AddRange(new[] { "wages: today -150, yesterday 0", "Net: today -150, yesterday 0" });
+            var gotPage = MessageCodec.Decode(MessageCodec.EncodePage(page)) as TextPage;
+            Check.That(gotPage != null && gotPage.Title == page.Title && gotPage.Lines.SequenceEqual(page.Lines), "the ledger's answer is a page of lines for the window or chat");
         }
 
         private static void Settling()
         {
             var r = new Receipts();
-            long first = r.Add("c", 800, 10);
-            Check.Equal(200L, r.Available("c", 1000, 0, 11), "a charge the mod hasn't taken off is held back");
-            Check.Equal(1000L, r.Available("c", 1000, first, 12), "once acknowledged it isn't, even when a payday put the balance back where it was");
-            long second = r.Add("c", 300, 20);
-            long third = r.Add("c", 100, 21);
+            long first = r.Add("c", 800);
+            Check.Equal(200L, r.Available("c", 1000, 0), "a charge the mod hasn't taken off is held back");
+            for (int i = 0; i < 100; i++)
+                r.Available("c", 1000, 0);
+            Check.Equal(200L, r.Available("c", 1000, 0), "and stays held, however long, until it is acknowledged");
+            Check.Equal(1000L, r.Available("c", 1000, first), "once acknowledged it isn't, even when a payday put the balance back where it was");
+            long second = r.Add("c", 300);
+            long third = r.Add("c", 100);
             Check.That(second > first && third > second, "receipts are numbered upward");
-            Check.Equal(500L, r.Available("c", 600, second, 22), "only the receipts after the acknowledged one are held");
-            Check.Equal(600L, r.Available("c", 600, 0, 21 + Receipts.WaitSeconds + 1), "a receipt never acknowledged stops holding money after a while");
-            Check.Equal(0L, r.Available("d", -5, 0, 0), "never below nothing");
+            Check.Equal(500L, r.Available("c", 600, second), "only the receipts after the acknowledged one are held");
+            Check.Equal(0L, r.Available("d", -5, 0), "never below nothing");
             var a = new Assignment { IdentityId = 9, CrewId = "c", Wages = true, Balance = 1000, Settled = 3 };
             Check.Equal(3L, PluginProtocol.Parse(PluginProtocol.Assign(a)).Assignment.Settled, "the assignment carries the acknowledged receipt");
         }
@@ -358,6 +364,11 @@ namespace HiredHands.Harness
             var travelled = (Request)MessageCodec.Decode(MessageCodec.EncodeRequest(click));
             Check.That(travelled.Proposal == 17 && travelled.Kind == RequestKind.DealAnswer, "and so does the request");
             Check.Equal(17L, ((DealPrompt)MessageCodec.Decode(MessageCodec.EncodeDeal("b", "Bea", "Buy?", string.Empty, 17))).Proposal, "the prompt carries the number");
+            numbered.Add("b", "Bea", "Buy more?", 1, string.Empty, 18);
+            Check.That(!numbered.Close("b", string.Empty, 17) && numbered.Open.Count == 1 && numbered.Open[0].Proposal == 18, "a late close for an earlier proposal leaves the newer prompt");
+            var lateClose = (DealClosed)MessageCodec.Decode(MessageCodec.EncodeDealClosed("b", string.Empty, 17));
+            Check.Equal(17L, lateClose.Proposal, "the close names its proposal");
+            Check.That(numbered.Close("b", string.Empty, 18) && numbered.Open.Count == 0, "and the right close takes it");
             var toPlugin = PluginProtocol.Parse(PluginProtocol.DealAnswer(42, true, 17));
             Check.That(toPlugin.Kind == PluginMessageKind.DealAnswer && toPlugin.Proposal == 17 && toPlugin.Ordered, "the plugin is told which proposal was answered");
             Check.Equal(0L, PluginProtocol.Parse(PluginProtocol.DealAnswer(42, true)).Proposal, "a typed answer names none");

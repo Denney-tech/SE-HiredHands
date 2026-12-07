@@ -268,6 +268,7 @@ namespace HiredHands.Game.Server
 			}
 			else
 			{
+				number = ProposalOf(e.IdentityId);
 				m_openDeals.Remove(e.IdentityId);
 				m_openProposals.Remove(e.IdentityId);
 			}
@@ -278,7 +279,7 @@ namespace HiredHands.Game.Server
 			if (proposed)
 				SendDealPrompt(r, e.Detail, string.Empty, number);
 			else
-				SendDealClosed(r);
+				SendDealClosed(r, string.Empty, number);
 		}
 	}
 }

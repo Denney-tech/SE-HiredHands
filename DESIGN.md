@@ -1000,15 +1000,16 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
   and the mod takes the cost from its balance ("bought-own" "cost|item|name|crew id|receipt", found by crew id);
   undelivered goods go back unpaid. Kit meals it can eat whole at the food threshold come first. Receipts are
   numbered; the mod puts the last one it took off in the next assignment (`Settled`, not saved), and the crew member
-  spends its published balance less the receipts still to come off (5 minutes at most), paying on delivery only what
-  that covers. It has a treat on free time (Lounge) at most every 15 minutes. With wages on, base orderers no longer
-  order crew kits.
+  spends its published balance less the receipts still to come off (held until acknowledged), paying on delivery only
+  what that covers. It has a treat on free time (Lounge) at most every 15 minutes. With wages on, base orderers no
+  longer order crew kits.
 - **Ledger** (`Core/Ledger`, state lines "L"; kept with wages off too): today's and yesterday's sums per faction:
   wages, hiring, orders (base deliveries), bought and sold (brokers' trades), contracts (deposits and rewards through
   a broker's account); the plugin reports its amounts as "ledger" events naming the faction (the crew member may be
   gone when it is read). Each morning a broker, else a quartermaster, else the longest-serving deployed crew member
   radios yesterday's summary ("ledger-summary"; nobody deployed: a notice).
-  `/hh ledger` (`RequestKind.Ledger` 29) and the crew screen's **Ledger** button show both days.
+  `/hh ledger` (`RequestKind.Ledger` 29, answered with a `TextPage`) and the crew screen's **Ledger** button show both
+  days in the same Rich HUD window, or as chat lines without Rich HUD.
 - **Memorial** (`Core/Memorial`, state lines "R", the newest 50 a faction): name, tier and role, day and grid of each
   crew member killed. A crewmate near the death says "crew-lost"; for 5 days three in ten single banter lines
   remember one of the recent dead ("remember"). The crew screen's **Memorial** button lists them.
@@ -1046,7 +1047,8 @@ sends requests the server already checks.
   the mod asks while chat is open and a prompt waits. Each proposal is numbered by the plugin ("deal-offer" detail
   "number|text", `Brokerage.ProposalDetail`); a click answers that crew member's deal alone, and only while that
   proposal is the one open (`DealAnswer` with `CrewId` and `Proposal`; else "That deal has closed."). `/hh deal` still
-  answers the squad's or the oldest base deal; the plugin ignores an answer naming another proposal.
+  answers the squad's or the oldest base deal; the plugin ignores an answer naming another proposal. A close names
+  the proposal too, so a late close never takes a newer prompt.
 - **Item window** (`Core/ItemListModel`, `ItemWindow`): the crew screen's **Lists...** button on a broker (shown
   only with Rich HUD) opens a window with the wish list and the sell list, a search over every public item
   (display name or subtype, any case), at most 12 rows, and per row the stock with − and + (steps of 1, 10, 100,

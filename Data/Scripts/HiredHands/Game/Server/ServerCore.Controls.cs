@@ -10,12 +10,12 @@ namespace HiredHands.Game.Server
 	public partial class ServerCore
 	{
 		/// <summary>The crew member's deal closed: every online member of its faction drops the prompt if shown.</summary>
-		private static void SendDealClosed(CrewRecord r, string kind = "")
+		private static void SendDealClosed(CrewRecord r, string kind = "", long proposal = 0)
 		{
 			var faction = MyAPIGateway.Session.Factions.TryGetFactionById(r.FactionId);
 			if (faction == null)
 				return;
-			string encoded = MessageCodec.EncodeDealClosed(r.Id, kind);
+			string encoded = MessageCodec.EncodeDealClosed(r.Id, kind, proposal);
 			foreach (long member in faction.Members.Keys)
 			{
 				ulong steamId = MyAPIGateway.Players.TryGetSteamId(member);

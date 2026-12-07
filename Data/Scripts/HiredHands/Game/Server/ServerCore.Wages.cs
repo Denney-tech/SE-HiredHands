@@ -78,13 +78,18 @@ namespace HiredHands.Game.Server
 			return parts.Length >= 4 ? parts[3] : string.Empty;
 		}
 
-		/// <summary>The routine day now (the payday's clock), plus any days the scenario hook added.</summary>
+		/// <summary>The routine day now (the payday's clock), plus any days the scenario hook added. When the clock is
+		/// behind the saved day (a longer sun rotation), the saved day stamps are brought onto it first, so nothing is
+		/// ever stamped on the new count and then shifted (<see cref="RebaseDays"/>).</summary>
 		private long Today()
 		{
 			double dayMinutes = MyAPIGateway.Session.SessionSettings.SunRotationIntervalMinutes;
 			if (dayMinutes <= 0)
 				dayMinutes = DefaultDayMinutes;
-			return Payroll.DayIndex(MyAPIGateway.Session.ElapsedPlayTime.TotalSeconds, dayMinutes) + m_hookDays;
+			long today = Payroll.DayIndex(MyAPIGateway.Session.ElapsedPlayTime.TotalSeconds, dayMinutes) + m_hookDays;
+			if (today < m_ledger.Day)
+				RebaseDays(today);
+			return today;
 		}
 
 		/// <summary>The hire fee for an offer at <paramref name="price"/> (the whole price without wages).</summary>
@@ -101,8 +106,6 @@ namespace HiredHands.Game.Server
 				m_ledger.Roll(today);
 			else if (today > m_ledger.Day)
 				NewDay(today);
-			else if (today < m_ledger.Day)
-				RebaseDays(today);
 
 			if (m_raises.Count == 0)
 				return;
@@ -120,8 +123,9 @@ namespace HiredHands.Game.Server
 			}
 		}
 
-		/// <summary>The routine clock is behind the saved day (a longer sun rotation since the save): pay at the next
-		/// boundary, not when the old count catches up, and bring day-stamped waits and deaths onto the new count.</summary>
+		/// <summary>The routine clock is behind the saved day (a longer sun rotation since the save, or changed in play):
+		/// pay at the next boundary, not when the old count catches up, and bring day-stamped waits and deaths onto the
+		/// new count. Runs from <see cref="Today"/>, before anything is stamped with the new day.</summary>
 		private void RebaseDays(long today)
 		{
 			long old = m_ledger.Day;
@@ -449,14 +453,18 @@ namespace HiredHands.Game.Server
 				owed += r.Owed;
 			}
 
-			var sb = new System.Text.StringBuilder("Crew ledger for " + faction.Tag + ":");
-			foreach (string line in m_ledger.Lines(faction.FactionId))
-				sb.Append('\n').Append(line);
+			var page = new TextPage { Title = "Crew ledger: " + faction.Tag };
+			page.Lines.AddRange(m_ledger.Lines(faction.FactionId));
 			if (m_settings.Wages)
-				sb.Append("\nWages: ").Append(Ledger.Credits(wages).TrimStart('+')).Append(" SC a day; owed ").Append(Ledger.Credits(owed).TrimStart('+')).Append(" SC.");
+				page.Lines.Add("Wages: " + Ledger.Credits(wages).TrimStart('+') + " SC a day; owed " + Ledger.Credits(owed).TrimStart('+') + " SC.");
 			else
-				sb.Append("\nWages are off in this world (Settings.xml Wages).");
-			Reply(sender, sb.ToString());
+				page.Lines.Add("Wages are off in this world (Settings.xml Wages).");
+
+			// A page the client shows as the crew screen's Ledger button does; the log keeps it for a sender without a client.
+			if (sender == 0)
+				Log.Info("Reply: Crew ledger for " + faction.Tag + ": " + string.Join(" | ", page.Lines));
+			else
+				Net.SendToClient(sender, MessageCodec.EncodePage(page));
 		}
 	}
 }

@@ -884,6 +884,23 @@ silently does nothing. So every assignment is recorded instead.
           comments (Steam rate-limited the read), and making it a required item when publishing. Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
           Steam inventory item).
 
+16. **Phase 16: helmetless crew** (user, 2026-12-07; next, once PR #1 is merged, without waiting for the in-game test
+    pass). Models whose definition sets `NeedsOxygen` (breathe the air around them; no helmet to close, e.g.
+    `Astronaut_Nosuit`) become allowed, with life support handled. Today `Rules.AirProblem` refuses them; models
+    with a sealed suit, the B1 droid among them, already work.
+    - **Spawning:** such a crew member spawns only where the air is breathable (a planet's atmosphere or a
+      pressurized room; the game's oxygen at the point); otherwise it stays on standby and the player gets a notice
+      saying why.
+    - **Short of air:** low environment oxygen becomes a need like the others (radio line, then care). It seeks a
+      pressurized room or a pressurized seat, and as a last resort a working cryo chamber (a cockpit to the game).
+    - **Doors** (user): it may shut ordinary doors, and press button-panel buttons that drive doors or hangar door
+      groups (often several buttons inside and outside), to seal its room. Airlocks on timers are cycled through their
+      buttons once, then it waits for the timers to finish; it never presses a button again while a cycle runs.
+    - **Squads and away teams** (user): they may join, but on airless ground they stay aboard the vehicle in a
+      pressurized seat, and the crew screen warns before you take them.
+    - **Later, researched first** (user): crew changing models to put on or take off a helmet (a suited and a
+      suitless model of the same person) as the place needs; the medical room's model change is the game's way.
+
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each
 starts):
 - **Battle stations:** one command sends combat crew to combat posts, medics to readiness and the rest to shelter; an
@@ -900,6 +917,13 @@ starts):
 - **Compatibility research** against the Workshop versions that work at the time: AiEnabled (the same bot system),
   Modular Encounters Systems (NPC spawns and stations), WeaponCore/CoreSystems (guards' weapons, quartermaster ammo)
   and Nanobot Build and Repair (overlaps engineers).
+- **RPG-style crew** (user, 2026-12-07; researched first, a large change to the role and tier system): each crew
+  member for hire has starting stats, skills and affinities and a growth cap, and gear that suits them (a fighter
+  leans to Security or Mercenary kit, a scientist to farming or engineering). Once hired they spend experience and
+  credits on themselves: attributes and skills rise, gear improves, and they move to stronger models with skins
+  that suit what they are good at (Phase 15's wages, experience and promotion are its first step). Models get a
+  kind (human, droid and so on) that a crew member never leaves; within its kind it may change outfits through the
+  day, wearing a space suit only when it expects vacuum. Other mods' models need care here.
 - **Hiring by station type:** a station's type sets which roles it offers more of (mining: Miners; trading: Brokers;
   outposts: Mercenaries and Security), and a hire raises the player's reputation with that faction a little.
 

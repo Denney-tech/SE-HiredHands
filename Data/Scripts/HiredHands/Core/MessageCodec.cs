@@ -23,6 +23,8 @@ namespace HiredHands.Core
 		private const string PayTag = "G";
 		private const string LedgerLineTag = "J";
 		private const string MemorialLineTag = "E";
+		private const string PageTag = "A";
+		private const string PageLineTag = "Z";
 
 		public static string EncodeRequest(Request q)
 		{
@@ -102,6 +104,16 @@ namespace HiredHands.Core
 			return sb.ToString();
 		}
 
+		/// <summary>A page of lines (<see cref="TextPage"/>).</summary>
+		public static string EncodePage(TextPage page)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(PageTag).Add(page.Title).End();
+			foreach (string line in page.Lines)
+				TextCodec.Line(sb).Add(PageLineTag).Add(line).End();
+			return sb.ToString();
+		}
+
 		/// <summary>The quick menu's answer to <see cref="RequestKind.Interact"/>.</summary>
 		public static string EncodeContact(CrewContact c)
 		{
@@ -118,17 +130,18 @@ namespace HiredHands.Core
 			return sb.ToString();
 		}
 
-		/// <summary>The crew member's deal closed: take its prompt away.</summary>
-		public static string EncodeDealClosed(string crewId, string kind = "")
+		/// <summary>The crew member's deal closed: take its prompt away (only the prompt of that proposal, when
+		/// <paramref name="proposal"/> isn't 0).</summary>
+		public static string EncodeDealClosed(string crewId, string kind = "", long proposal = 0)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).Add(kind ?? string.Empty).End();
+			TextCodec.Line(sb).Add(DealClosedTag).Add(crewId).Add(kind ?? string.Empty).Add(proposal).End();
 			return sb.ToString();
 		}
 
 		/// <summary>Returns a <see cref="Request"/>, a <see cref="RosterView"/>, a <see cref="ChatLine"/>, a notice
 		/// string, the ordered projector ids as a <c>HashSet&lt;long&gt;</c>, a <see cref="CrewContact"/>, a
-		/// <see cref="DealPrompt"/>, a <see cref="DealClosed"/>, or null for anything else.</summary>
+		/// <see cref="DealPrompt"/>, a <see cref="DealClosed"/>, a <see cref="TextPage"/>, or null for anything else.</summary>
 		public static object Decode(string text)
 		{
 			var rows = TextCodec.Parse(text);
@@ -235,6 +248,17 @@ namespace HiredHands.Core
 
 				case ChatTag:
 					return new ChatLine { Author = TextCodec.Field(head, 1), Text = TextCodec.Field(head, 2) };
+				case PageTag:
+				{
+					var page = new TextPage { Title = TextCodec.Field(head, 1) };
+					for (int i = 1; i < rows.Count; i++)
+					{
+						if (rows[i].Length >= 2 && rows[i][0] == PageLineTag)
+							page.Lines.Add(rows[i][1]);
+					}
+
+					return page;
+				}
 				case ContactTag:
 					return new CrewContact
 					{
@@ -248,7 +272,7 @@ namespace HiredHands.Core
 				case DealTag:
 					return new DealPrompt { CrewId = TextCodec.Field(head, 1), Name = TextCodec.Field(head, 2), Text = TextCodec.Field(head, 3), Kind = TextCodec.Field(head, 4), Proposal = TextCodec.ReadLong(head, 5) };
 				case DealClosedTag:
-					return new DealClosed { CrewId = TextCodec.Field(head, 1), Kind = TextCodec.Field(head, 2) };
+					return new DealClosed { CrewId = TextCodec.Field(head, 1), Kind = TextCodec.Field(head, 2), Proposal = TextCodec.ReadLong(head, 3) };
 				case WeldOrdersTag:
 				{
 					var ids = new HashSet<long>();

@@ -101,7 +101,7 @@ public static class PurseWatch
         if (body == null || body.IsDead || faction == null || body.GetInventory() is not MyInventory pack)
             return;
         var home = OrderWatch.HomeOf(a);
-        long purse = Purse(a, now);
+        long purse = Purse(a);
 
         // Gear it already carries is ticked off at no cost.
         foreach (string gear in Promotion.Split(a.Upgrade))
@@ -189,7 +189,7 @@ public static class PurseWatch
 
     /// <summary>What it may spend: its published balance, less the receipts the mod hasn't acknowledged yet
     /// (<see cref="Assignment.Settled"/>).</summary>
-    private static long Purse(Assignment a, double now) => Unsettled.Available(a.CrewId, a.Balance, a.Settled, now);
+    private static long Purse(Assignment a) => Unsettled.Available(a.CrewId, a.Balance, a.Settled);
 
     /// <summary>Puts the goods into its pack and has it pay; true when done with, false to try again (no room yet).</summary>
     private static bool Deliver(Purchase p, double now)
@@ -200,7 +200,7 @@ public static class PurseWatch
         int put = pack == null ? 0 : Math.Min(p.Amount, CrewInventory.Fits(pack, p.Item));
 
         // It pays on delivery, from what it holds now: what it can't pay for goes back.
-        long purse = a == null ? 0 : Purse(a, now);
+        long purse = a == null ? 0 : Purse(a);
         while (put > 0 && (p.Unit * put) + p.Fee > purse)
             put--;
         if (put > 0 && !pack.AddItems(put, (MyObjectBuilder_PhysicalObject)MyObjectBuilderSerializer.CreateNewObject(p.Item)))
@@ -217,7 +217,7 @@ public static class PurseWatch
         MyBankingSystem.ChangeBalance(p.StationFactionId, charge);
         if (put < p.Amount)
             Return(p, p.Amount - put);
-        long number = Unsettled.Add(p.CrewId, charge, now);
+        long number = Unsettled.Add(p.CrewId, charge);
         string name = put > 1 ? put + " " + BrokerWatch.NameOf(p.Item) : BrokerWatch.NameOf(p.Item);
 
         // The receipt names the crew member (its identity may change, a recall, before the mod reads it) and is numbered

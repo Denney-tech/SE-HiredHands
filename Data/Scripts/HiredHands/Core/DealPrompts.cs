@@ -52,11 +52,12 @@ namespace HiredHands.Core
 				m_open.RemoveAt(0);
 		}
 
-		/// <summary>Takes the crew member's prompt of that kind away; whether there was one.</summary>
-		public bool Close(string crewId, string kind = "")
+		/// <summary>Takes the crew member's prompt of that kind away (with <paramref name="proposal"/> not 0, only that
+		/// proposal's: a late close never takes a newer prompt); whether there was one.</summary>
+		public bool Close(string crewId, string kind = "", long proposal = 0)
 		{
 			string k = kind ?? string.Empty;
-			return m_open.RemoveAll(p => p.CrewId == crewId && p.Kind == k) > 0;
+			return m_open.RemoveAll(p => p.CrewId == crewId && p.Kind == k && (proposal == 0 || p.Proposal == proposal)) > 0;
 		}
 
 		/// <summary>Drops the prompts that lapsed; whether any did.</summary>
