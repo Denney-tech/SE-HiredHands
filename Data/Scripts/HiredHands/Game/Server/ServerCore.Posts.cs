@@ -334,11 +334,14 @@ namespace HiredHands.Game.Server
 				long identity = TextCodec.ReadLong(f, 1);
 				if (f[0] == TestHooks.NewDayTag)
 				{
+					// Today() first: it may move the ledger's day back (a longer sun rotation), and the advance is
+					// reckoned from the day it settles on.
+					long today = Today();
 					if (m_ledger.Day < 0)
-						m_ledger.Roll(Today());
+						m_ledger.Roll(today);
 
 					// The clock itself moves on, so the normal ticks after agree with it.
-					m_hookDays += m_ledger.Day + 1 - Today();
+					m_hookDays += m_ledger.Day + 1 - today;
 					Log.Info("Hook: new day " + (m_ledger.Day + 1) + ".");
 					NewDay(m_ledger.Day + 1);
 					return;
