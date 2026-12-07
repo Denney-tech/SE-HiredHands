@@ -53,6 +53,12 @@ namespace HiredHands.Core
 		/// <summary>... plus a minute for each this many kilometres.</summary>
 		public int DeliveryKmPerMinute = Procurement.KmPerMinute;
 
+		/// <summary>Wages, morale and promotion (Phase 15; user, 2026-12-07: on by default, old worlds included).</summary>
+		public bool Wages = true;
+
+		/// <summary>With wages on, the hire fee is this share of the offer's price.</summary>
+		public int HireFeePercent = Payroll.DefaultHireFeePercent;
+
 		/// <summary>When crew see to their needs (Phase 11).</summary>
 		public SurvivalSettings Survival = new SurvivalSettings();
 
@@ -105,6 +111,7 @@ namespace HiredHands.Core
 			DeliveryFeePerKm = Range("DeliveryFeePerKm", DeliveryFeePerKm, 0, 10000, d.DeliveryFeePerKm, warnings);
 			DeliveryBaseSeconds = Range("DeliveryBaseSeconds", DeliveryBaseSeconds, 0, 86400, d.DeliveryBaseSeconds, warnings);
 			DeliveryKmPerMinute = Range("DeliveryKmPerMinute", DeliveryKmPerMinute, 1, 1000000, d.DeliveryKmPerMinute, warnings);
+			HireFeePercent = Range("HireFeePercent", HireFeePercent, 0, 100, d.HireFeePercent, warnings);
 			if (Survival == null)
 				Survival = new SurvivalSettings();
 			Survival.Validate(warnings);
@@ -141,6 +148,29 @@ namespace HiredHands.Core
 			if (tiers.Count == 0)
 				return RoleSettings.Default(role).Tiers[0];
 			return tiers[Math.Max(0, Math.Min(tiers.Count - 1, tier))];
+		}
+
+		/// <summary>A tier's daily wage: its own, else 1% of its price (Phase 15).</summary>
+		public int WageOf(CrewRole role, int tier)
+		{
+			var t = Tier(role, tier);
+			return t.Wage >= 0 ? t.Wage : Payroll.DefaultWage(t.Price);
+		}
+
+		/// <summary>The days of experience that earn promotion into a tier (0 for the first).</summary>
+		public int ExperienceFor(CrewRole role, int tier)
+		{
+			if (tier <= 0)
+				return 0;
+			var t = Tier(role, tier);
+			return t.ExperienceDays >= 0 ? t.ExperienceDays : Promotion.DefaultExperienceDays(tier);
+		}
+
+		/// <summary>How many tiers the role has.</summary>
+		public int TierCount(CrewRole role)
+		{
+			int n = Role(role).Tiers.Count;
+			return n > 0 ? n : 1;
 		}
 
 		/// <summary>A price for one offer: the tier's fee moved by up to the variance, rounded to 100 credits.</summary>
@@ -210,6 +240,8 @@ namespace HiredHands.Core
 				t.Name = string.IsNullOrWhiteSpace(t.Name) ? dt.Name : t.Name.Trim();
 				t.Price = Range(ta + "Price", t.Price, 0, int.MaxValue, dt.Price, warnings);
 				t.OfferWeight = Range(ta + "OfferWeight", t.OfferWeight, 0, 1000, dt.OfferWeight, warnings);
+				t.Wage = Range(ta + "Wage", t.Wage, -1, int.MaxValue, -1, warnings);
+				t.ExperienceDays = Range(ta + "ExperienceDays", t.ExperienceDays, -1, 100000, -1, warnings);
 				t.Carry = Range(ta + "Carry", t.Carry, 0, 1000, dt.Carry, warnings);
 				t.MaxSpeed = Range(ta + "MaxSpeed", t.MaxSpeed, 0, 1000, dt.MaxSpeed, warnings);
 				t.CookSpeedPercent = Range(ta + "CookSpeedPercent", t.CookSpeedPercent, 10, 1000, dt.CookSpeedPercent, warnings);

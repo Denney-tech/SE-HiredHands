@@ -46,6 +46,18 @@ namespace HiredHands.Core
 		/// <summary>The names of the crew's posts and beds, by block id.</summary>
 		public Dictionary<long, string> BlockNames = new Dictionary<long, string>();
 
+		/// <summary>Wages (Phase 15): whether they are on; each crew member's daily wage and the days of experience its
+		/// next tier needs (0: none above it), by record id; the faction's ledger and memorial, one line each.</summary>
+		public bool Wages;
+
+		public Dictionary<string, int> Pay = new Dictionary<string, int>();
+
+		public Dictionary<string, int> NextTierDays = new Dictionary<string, int>();
+
+		public List<string> LedgerLines = new List<string>();
+
+		public List<string> MemorialLines = new List<string>();
+
 		/// <summary>The model health band of each crew member's tier, by record id.</summary>
 		public Dictionary<string, HealthBand> Bands = new Dictionary<string, HealthBand>();
 

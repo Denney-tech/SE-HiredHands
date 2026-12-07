@@ -255,7 +255,35 @@ public partial class HiredHandsCrewActions
             ConsumeImplementation.Invoke(inventory, new object[] { (MyFixedPoint)1, (SerializableDefinitionId)id, character.EntityId });
         var name = MyDefinitionManager.Static.GetPhysicalItemDefinition(id)?.DisplayNameText ?? id.SubtypeName;
         ModLink.SendEvent(a.IdentityId, item.IsFood ? "ate" : "used", name);
+        if (item.IsFood)
+            ModLink.SendEvent(a.IdentityId, "meal", Morale.IsTreat(id.SubtypeName) ? "treat" : IsCooked(id) ? "cooked" : "ration");
         return true;
+    }
+
+    /// <summary>Items a loaded recipe makes (a chef's or a Food Processor's meals): eating one is a cooked meal for
+    /// morale, anything else a ration (Phase 15).</summary>
+    private static HashSet<MyDefinitionId> s_cooked;
+
+    private static bool IsCooked(MyDefinitionId id)
+    {
+        if (s_cooked == null)
+        {
+            s_cooked = new HashSet<MyDefinitionId>();
+            foreach (var b in MyDefinitionManager.Static.GetBlueprintDefinitions())
+            {
+                if (b?.Results != null && b.Results.Length == 1 && b.Prerequisites != null && b.Prerequisites.Length > 0)
+                    s_cooked.Add(b.Results[0].Id);
+            }
+        }
+
+        return s_cooked.Contains(id);
+    }
+
+    /// <summary>An item id's subtype ("MyObjectBuilder_ConsumableItem/CosmicCoffee": "CosmicCoffee").</summary>
+    internal static string Subtype(string id)
+    {
+        int slash = (id ?? string.Empty).IndexOf('/');
+        return slash < 0 ? id ?? string.Empty : id.Substring(slash + 1);
     }
 
     /// <summary>Whether a consumable's effect still works on the body (the regeneration of breathable air aside), as

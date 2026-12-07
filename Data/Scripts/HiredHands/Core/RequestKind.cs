@@ -88,5 +88,8 @@ namespace HiredHands.Core
 		/// <summary>I pressed Use on the character <c>BlockId</c>: if it is my faction's crew member, send me a
 		/// <see cref="CrewContact"/> for the quick menu.</summary>
 		Interact = 28,
+
+		/// <summary><c>/hh ledger</c> (Phase 15): my faction's crew ledger, today and yesterday.</summary>
+		Ledger = 29,
 	}
 }

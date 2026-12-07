@@ -24,6 +24,7 @@ namespace HiredHands.Core
 		public static Assignment From(CrewRecord r, Settings settings, string activity, long squadGridId, long haulGridId)
 		{
 			var tier = settings.Tier(r.Role, r.Tier);
+			int work = settings.Wages ? Morale.WorkPercent(r.Morale) : 100;
 			var job = r.InSquad ? FieldRules.Job(r.Role, r.Order) : r.Role == CrewRole.Miner ? FieldJob.PostedMine : FieldJob.None;
 			bool atPost = !r.InGroup || r.IsEscortVehicle;
 			bool atHelm = r.Role == CrewRole.Pilot && atPost && (r.Flying || r.IsEscortVehicle);
@@ -63,24 +64,42 @@ namespace HiredHands.Core
 				Vitals = r.Vitals ?? string.Empty,
 				Meal = r.Role == CrewRole.Chef ? r.Meal ?? string.Empty : string.Empty,
 				MealsPerCrew = settings.MealsPerCrew,
-				CookSpeedPercent = tier.CookSpeedPercent,
+				CookSpeedPercent = Percent(tier.CookSpeedPercent, work),
 				Plans = tier.Plans,
 				Crop = r.Role == CrewRole.Farmer ? r.Crop ?? string.Empty : string.Empty,
 				Plots = tier.Plots,
-				GrowthPercent = tier.GrowthPercent,
+				GrowthPercent = Percent(tier.GrowthPercent, work),
 				BonusYield = tier.BonusYield,
 				ForageMultiplier = r.Role == CrewRole.Farmer ? Math.Max(1, tier.ForageMultiplier) : 1,
 				Authority = Procurement.Orders(r.Role, tier.Plans) ? r.Authority ?? string.Empty : string.Empty,
 				Wants = r.Role == CrewRole.Broker ? r.Wants ?? string.Empty : string.Empty,
 				Sells = r.Role == CrewRole.Broker ? r.Sells ?? string.Empty : string.Empty,
-				HagglePercent = tier.HagglePercent,
+				HagglePercent = Percent(tier.HagglePercent, work),
 				ContractBonusPercent = tier.ContractBonusPercent,
 				StationsCompared = tier.StationsCompared,
 				DeliveryFeePercent = settings.DeliveryFeePercent,
 				DeliveryFeePerKm = settings.DeliveryFeePerKm,
 				DeliveryBaseSeconds = settings.DeliveryBaseSeconds,
 				DeliveryKmPerMinute = settings.DeliveryKmPerMinute,
+				Wages = settings.Wages,
+				Balance = settings.Wages ? r.Balance : 0,
+				Upgrade = settings.Wages ? Upgrade(r, settings) : string.Empty,
 			};
+		}
+
+		/// <summary>The next tier's gear still to buy, once halfway to its experience (<see cref="Promotion"/>).</summary>
+		public static string Upgrade(CrewRecord r, Settings settings)
+		{
+			if (r.Tier + 1 >= settings.TierCount(r.Role) || !Promotion.SavesForGear(r.Experience, settings.ExperienceFor(r.Role, r.Tier + 1)))
+				return string.Empty;
+			var next = Promotion.NextGear(settings.Tier(r.Role, r.Tier), settings.Tier(r.Role, r.Tier + 1));
+			return string.Join(";", Promotion.Missing(next, r.Gear).ToArray());
+		}
+
+		/// <summary>A work value moved by morale (<see cref="Morale.WorkPercent"/>; user, 2026-12-07: up to 10% either way).</summary>
+		private static int Percent(int value, int work)
+		{
+			return work == 100 ? value : (int)Math.Round(value * work / 100.0);
 		}
 	}
 }

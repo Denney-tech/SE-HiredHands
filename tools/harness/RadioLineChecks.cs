@@ -22,6 +22,7 @@ namespace HiredHands.Harness
             "recharged", "refilled", "cooked", "no-ingredients", "harvested", "crops-died", "thirsty-crops", "no-seeds", "foraged", "hunted", "nothing-to-forage",
             "deal-tip", "deal-offer", "bought", "sold", "contract-taken", "contract-done", "deal-arranged", "no-funds", "deal-declined",
             "ordered", "delivered", "no-station", "no-room",
+            "ledger-summary", "giving-notice", "staying", "quitting", "raise-asked", "promoted", "raise-refused", "remember", "crew-lost", "bought-own",
         };
 
         public static void Run()

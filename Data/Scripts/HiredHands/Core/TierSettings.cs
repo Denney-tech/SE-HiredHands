@@ -11,8 +11,16 @@ namespace HiredHands.Core
 	{
 		public string Name = string.Empty;
 
-		/// <summary>The fee in credits, before the global price variance.</summary>
+		/// <summary>The fee in credits, before the global price variance (with wages on, the hire fee is
+		/// <see cref="Settings.HireFeePercent"/> of it).</summary>
 		public int Price;
+
+		/// <summary>The daily wage in credits (Phase 15); -1: 1% of <see cref="Price"/> (user, 2026-12-07).</summary>
+		public int Wage = -1;
+
+		/// <summary>Days of experience a crew member needs to be promoted into this tier; -1: the default for its place
+		/// (<see cref="Promotion.DefaultExperienceDays"/>).</summary>
+		public int ExperienceDays = -1;
 
 		/// <summary>How likely this tier is among the role's offers, relative to its other tiers.</summary>
 		public int OfferWeight = 1;

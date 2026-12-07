@@ -40,6 +40,14 @@ public static class ModLink
         MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.Event(identityId, eventName, detail, listener));
     }
 
+    /// <summary>An amount for the faction's ledger (Phase 15), credited to the crew member's faction by the mod; costs
+    /// are negative.</summary>
+    public static void Book(long identityId, LedgerCategory category, long amount)
+    {
+        if (amount != 0)
+            SendEvent(identityId, Ledger.Event, Ledger.EventDetail(category, amount));
+    }
+
     /// <summary>A crew body's levels, for its record (every 30 s, when the mod asks, and as the body goes).</summary>
     public static void SendVitals(long identityId, Vitals vitals)
     {
@@ -64,6 +72,7 @@ public static class ModLink
         CrewRegistry.Clear();
         BrokerWatch.Clear();
         OrderWatch.Clear();
+        PurseWatch.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
     }

@@ -22,7 +22,7 @@ namespace HiredHands.Harness
             Screen();
         }
 
-        private static string DataFile(string name)
+        internal static string DataFile(string name)
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null)

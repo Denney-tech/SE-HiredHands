@@ -787,6 +787,52 @@ silently does nothing. So every assignment is recorded instead.
       - **Experience and promotion:** crew gain experience on the job, rise a tier and ask for a raise.
       - **Remembering the dead:** a death lowers morale, crewmates mention the dead in banter for a while, and the
         crew screen keeps a memorial list.
+    - **Decisions** (user, 2026-12-07):
+      - **Pay:** half the tier's price to hire, then 1% of the tier's price a day (Guard 7,500 + 150 a day, Elite
+        50,000 + 1,000), from the faction's account at the start of each routine day (the sun rotation).
+      - **Unpaid:** the wage is owed and paid first when money comes in; each unpaid day lowers morale more.
+      - **Own money:** crew order missing kit items for themselves, save up for the next tier's gear, and buy drinks
+        and snacks for their breaks.
+      - **Quitting:** morale under 25 for 3 days: notice on the radio, gone the next day if still low.
+      - **Promotion:** crew whose next tier has better gear (a tool, field tool or weapons) buy it first; with it and
+        the experience (10 days on the job to tier 2, 30 more to tier 3; notable work adds a little) they ask for the
+        raise with a deal prompt. Yes: promoted. No: they stay, morale drops, they ask again in 3 days.
+      - **Work speed:** morale moves it up to 10% either way.
+      - **Ledger:** a daily radio summary, `/hh ledger`, and a ledger page in the crew screen.
+      - **Old worlds:** wages on by default; Settings `Wages` false turns wages, morale and promotion off.
+    - **Design** (2026-12-07):
+      - **Settings:** `Wages` (true), `HireFeePercent` (50, with wages on); per tier `Wage` (-1: 1% of the price) and
+        `ExperienceDays` (-1: 0 / 10 / 40 by tier index).
+      - **Record fields 53-60:** `Balance`, `Owed`, `Morale` (0-100, new and old crew start at 60), `LowDays`,
+        `Notice`, `Experience` (tenths of a day), `Gear` (next-tier items bought), `RaiseAfterDay`.
+      - **Core `Payroll`** (harness): the day index, paying the owed then the day's wages while the faction's balance
+        lasts (longest-serving first), the hire fee. **Core `Morale`**: daily (pay +4 / unpaid -6 per owed day up to
+        -20; own bed +2 / none -2; drift a tenth of the way to 60) and on events (cooked meal +2, ration 0, hungry -4,
+        drink on a break +2 up to twice a day, a target down +3 up to +6 a day, a crewmate's death -10 in the same squad
+        or grid group, -4 elsewhere in the faction, promotion +10, declined -8); the mood (content 70+, unhappy under
+        30) and the work factor (0.9-1.1). **Core `Promotion`**: experience (+1 a day assigned; notable work +0.1, at
+        most +0.5 a day), the next tier's gear (`Tool`, `FieldTool`, the weapons of its loadout not in the current
+        one), ready = experience and gear. **Core `Ledger`**: per faction, today's and yesterday's sums by category
+        (wages, hiring, orders, trades bought and sold, contracts), the one-line summary. **Core `Memorial`**: the dead
+        (name, role, tier, day, place), banter mentions for 5 days.
+      - **Mod:** payday and the daily morale and experience pass at each day's start (state lines W, L, R); quitting
+        (notice, then the record goes as at a stand-down and the identity leaves the faction); raise prompts through
+        the deal prompts (`AnswerNamedDeal`); deaths into the memorial and morale; mood-tagged banter (`Mood` on line
+        sets) and "remember" lines; `/hh ledger`; the morning summary from a broker, else a quartermaster, else the
+        longest-serving crew member.
+      - **Plugin:** assignment fields 62-66 (`Wages`, `Balance`, `Upgrade` = gear to buy, `WorkPercent`, `Drinks`);
+        `PurseWatch` orders the crew member's own kit shortfall (what the stores can't top up), its upgrade gear and
+        break drinks from the nearest station, into its own inventory at its post, paid on delivery from its balance
+        ("bought-own"; the mod deducts); brokers stop ordering crew kits while wages are on; a drink in the pack is had
+        on free time ("had-drink"); "ledger" events with the amounts of orders, trades and contracts.
+      - **Screens:** the crew screen shows pay, balance, morale and experience, with **Ledger** and **Memorial**
+        buttons opening Rich HUD windows.
+    - **Built 2026-12-07:** Core `Payroll`/`PayResult`, `Morale`/`QuitStep`, `Promotion`, `Ledger`/`LedgerCategory`,
+      `Memorial`/`Fallen`, `Loadouts.Weapons`, line `Mood`; record fields 53-60, assignment fields 62-64, view lines
+      G/J/E, `RequestKind.Ledger` 29, the hook's "newday"; `ServerCore.Wages`; plugin `PurseWatch`, "meal" and
+      "ledger" events, treats on breaks, no crew kits ordered by bases with wages; the screen's wage line and
+      `TextWindow`; radio lines. Harness 2034; scenarios `WagesPayday` and `CrewBuysOwnKit` (DESIGN.md "Wages").
+      Not done: work speed for tools (welding, drilling and grinding run at the game's speed).
     - **Before Phase 15** (user, 2026-12-06):
       - **Release prep:** git and a GitHub repo, the folder renamed to SE-HiredHands, a Workshop page and thumbnail,
         the plugin version in both places (`Version.Build.props` and the `Plugin.cs` attributes), and the PluginHub

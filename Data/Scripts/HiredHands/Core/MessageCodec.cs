@@ -20,6 +20,9 @@ namespace HiredHands.Core
 		private const string ContactTag = "K";
 		private const string DealTag = "D";
 		private const string DealClosedTag = "X";
+		private const string PayTag = "G";
+		private const string LedgerLineTag = "J";
+		private const string MemorialLineTag = "E";
 
 		public static string EncodeRequest(Request q)
 		{
@@ -46,7 +49,7 @@ namespace HiredHands.Core
 			var sb = new StringBuilder();
 			TextCodec.Line(sb).Add(ViewTag).Add(v.FactionId).Add(v.FactionTag).Add(v.BlockId).Add(v.GridId)
 				.Add(v.GridName).Add(v.BlockProblem).Add(v.FactionCap).Add(v.GridCap).Add(v.CanManage)
-				.Add(string.Join(",", v.RoleGridCaps)).Add((int)v.BlockKind).Add(v.ViewerIdentityId).Add(v.MaxSquad).End();
+				.Add(string.Join(",", v.RoleGridCaps)).Add((int)v.BlockKind).Add(v.ViewerIdentityId).Add(v.MaxSquad).Add(v.Wages).End();
 			foreach (var r in v.Records)
 				RecordCodec.Write(sb, r);
 			foreach (var kv in v.Titles)
@@ -59,6 +62,17 @@ namespace HiredHands.Core
 				TextCodec.Line(sb).Add(LeaderTag).Add(kv.Key).Add(kv.Value).End();
 			foreach (var id in v.Orderers)
 				TextCodec.Line(sb).Add(OrdererTag).Add(id).End();
+			foreach (var kv in v.Pay)
+			{
+				int days;
+				v.NextTierDays.TryGetValue(kv.Key, out days);
+				TextCodec.Line(sb).Add(PayTag).Add(kv.Key).Add(kv.Value).Add(days).End();
+			}
+
+			foreach (string line in v.LedgerLines)
+				TextCodec.Line(sb).Add(LedgerLineTag).Add(line).End();
+			foreach (string line in v.MemorialLines)
+				TextCodec.Line(sb).Add(MemorialLineTag).Add(line).End();
 			return sb.ToString();
 		}
 
@@ -142,6 +156,7 @@ namespace HiredHands.Core
 						BlockKind = ReadKind(TextCodec.ReadInt(head, 11)),
 						ViewerIdentityId = TextCodec.ReadLong(head, 12),
 						MaxSquad = TextCodec.ReadInt(head, 13),
+						Wages = TextCodec.ReadBool(head, 14),
 					};
 					for (int i = 1; i < rows.Count; i++)
 					{
@@ -161,6 +176,25 @@ namespace HiredHands.Core
 						if (row.Length >= 2 && row[0] == OrdererTag)
 						{
 							v.Orderers.Add(row[1]);
+							continue;
+						}
+
+						if (row.Length >= 4 && row[0] == PayTag)
+						{
+							v.Pay[row[1]] = TextCodec.ReadInt(row, 2);
+							v.NextTierDays[row[1]] = TextCodec.ReadInt(row, 3);
+							continue;
+						}
+
+						if (row.Length >= 2 && row[0] == LedgerLineTag)
+						{
+							v.LedgerLines.Add(row[1]);
+							continue;
+						}
+
+						if (row.Length >= 2 && row[0] == MemorialLineTag)
+						{
+							v.MemorialLines.Add(row[1]);
 							continue;
 						}
 
@@ -236,7 +270,7 @@ namespace HiredHands.Core
 		private static Request DecodeRequest(string[] head)
 		{
 			int kind = TextCodec.ReadInt(head, 1);
-			if (kind < (int)RequestKind.RosterQuery || kind > (int)RequestKind.Interact)
+			if (kind < (int)RequestKind.RosterQuery || kind > (int)RequestKind.Ledger)
 				return null;
 			return new Request
 			{

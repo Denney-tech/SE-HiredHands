@@ -147,6 +147,15 @@ namespace HiredHands.Core
 
 		public int DeliveryKmPerMinute = Procurement.KmPerMinute;
 
+		/// <summary>Wages (Phase 15; appended fields): whether they are on (crew then order their own kit, and brokers stop
+		/// ordering it), the credits the crew member holds, and the next tier's gear it is buying (item ids,
+		/// ";"-separated; empty: none now).</summary>
+		public bool Wages;
+
+		public long Balance;
+
+		public string Upgrade = string.Empty;
+
 		public bool InEscort
 		{
 			get { return VipIdentityId != 0; }

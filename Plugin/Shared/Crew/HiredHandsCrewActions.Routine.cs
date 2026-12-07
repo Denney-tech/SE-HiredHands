@@ -93,6 +93,12 @@ public partial class HiredHandsCrewActions
     /// <summary>Whether it has eaten at this meal, and when the meal last ran (a gap of a minute starts a new one).</summary>
     private bool m_ateThisMeal;
 
+    /// <summary>When it may have its next drink or snack on a break (Phase 15).</summary>
+    private double m_nextTreatAt = -1;
+
+    /// <summary>A drink or snack a free-time break allows, at most one per <see cref="TreatEverySeconds"/>.</summary>
+    private const double TreatEverySeconds = 900;
+
     private double m_lastMealTick = double.NegativeInfinity;
 
     /// <summary>Eats where it is (seated or standing): ConsumablesAnimated's eating animation every 12 s when that mod
@@ -188,6 +194,14 @@ public partial class HiredHandsCrewActions
             PlayAnimation(character, Bot.HumanoidDefinition?.PlayerGreetingAnimation.String is string wave && wave.Length > 0 ? wave : "Wave");
             m_socialUntil = now + EmoteSeconds;
             return MyBehaviorTreeState.RUNNING;
+        }
+
+        // A drink or snack it bought for its breaks (Phase 15; user, 2026-12-07).
+        if (a.Activity == Routine.Lounge && now >= m_nextTreatAt && character.StatComp != null)
+        {
+            var treat = Carried(character).FirstOrDefault(e => Morale.IsTreat(Subtype(e.Id)));
+            if (treat != null && Use(a, character, treat))
+                m_nextTreatAt = now + TreatEverySeconds;
         }
 
         if (character.Parent != null || now < m_nextEmoteAt)

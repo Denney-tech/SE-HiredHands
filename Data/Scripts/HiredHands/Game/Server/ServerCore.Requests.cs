@@ -185,6 +185,9 @@ namespace HiredHands.Game.Server
 				case RequestKind.Interact:
 					HandleInteract(sender, faction, mayManage, identity, q.BlockId);
 					return;
+				case RequestKind.Ledger:
+					SendLedger(sender, faction);
+					return;
 				case RequestKind.SetWatch:
 				{
 					string p = Rules.WatchProblem(r, faction.FactionId, mayManage, q.Watch);

@@ -104,8 +104,16 @@ namespace HiredHands.Game.Server
 		/// </summary>
 		private void HandleDealAnswer(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes, CrewRecord named)
 		{
+			if (named != null && m_raises.ContainsKey(named.Id))
+			{
+				AnswerNamedDeal(sender, faction, mayManage, identity, yes, named);
+				return;
+			}
+
 			if (!m_plugin.Handshake.Ready)
 			{
+				if (named == null && AnswerOldestRaise(sender, faction, mayManage, identity, yes))
+					return;
 				Reply(sender, "Brokers need the Hired Hands server plugin, which this server doesn't run.");
 				return;
 			}
@@ -136,6 +144,8 @@ namespace HiredHands.Game.Server
 				}
 			}
 
+			if (oldest == null && AnswerOldestRaise(sender, faction, mayManage, identity, yes))
+				return;
 			if (oldest == null)
 			{
 				Reply(sender, "No broker is in your squad, and nobody at your bases is waiting for an answer.");
@@ -168,8 +178,38 @@ namespace HiredHands.Game.Server
 				return;
 			}
 
+			if (m_raises.ContainsKey(r.Id))
+			{
+				AnswerRaise(sender, r, yes);
+				return;
+			}
+
 			m_openDeals.Remove(r.IdentityId);
 			m_plugin.AnswerDeal(r.IdentityId, yes);
+		}
+
+		/// <summary><c>/hh deal yes|no</c> with no deal waiting: the answer to the raise asked first that the sender may
+		/// answer (its squad's leader, or for crew at a base one who manages crew). False when there is none.</summary>
+		private bool AnswerOldestRaise(ulong sender, IMyFaction faction, bool mayManage, long identity, bool yes)
+		{
+			CrewRecord first = null;
+			int closes = int.MaxValue;
+			foreach (var kv in m_raises)
+			{
+				var r = m_roster.Get(kv.Key);
+				if (r == null || r.FactionId != faction.FactionId || (r.InGroup ? r.GroupLeaderIdentityId != identity : !mayManage))
+					continue;
+				if (kv.Value < closes)
+				{
+					first = r;
+					closes = kv.Value;
+				}
+			}
+
+			if (first == null)
+				return false;
+			AnswerRaise(sender, first, yes);
+			return true;
 		}
 
 		/// <summary>Keeps track of the deals crew propose, for answers from a base (<see cref="HandleDealAnswer"/>),

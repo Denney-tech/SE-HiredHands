@@ -147,7 +147,7 @@ namespace HiredHands.Game.Server
 				StationId = station.Id,
 				StationName = faction.Name,
 				Name = NameGenerator.NextUnique(m_rng, OfferNameTaken),
-				Price = settings.RollPrice(tier.Price, m_rng),
+				Price = Payroll.HireFee(settings.RollPrice(tier.Price, m_rng), settings.Wages, settings.HireFeePercent),
 				Role = role,
 				Tier = tierIndex,
 				TierName = tier.Name,

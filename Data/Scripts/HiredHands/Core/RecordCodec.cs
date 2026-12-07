@@ -64,6 +64,14 @@ namespace HiredHands.Core
 				.Add(r.Authority)
 				.Add(r.Wants)
 				.Add(r.Sells)
+				.Add(r.Balance)
+				.Add(r.Owed)
+				.Add(r.Morale)
+				.Add(r.LowDays)
+				.Add(r.Notice)
+				.Add(r.Experience)
+				.Add(r.Gear)
+				.Add(r.RaiseAfterDay)
 				.End();
 		}
 
@@ -129,6 +137,14 @@ namespace HiredHands.Core
 				Authority = TextCodec.Field(row, 50),
 				Wants = TextCodec.Field(row, 51),
 				Sells = TextCodec.Field(row, 52),
+				Balance = System.Math.Max(0, TextCodec.ReadLong(row, 53)),
+				Owed = System.Math.Max(0, TextCodec.ReadLong(row, 54)),
+				Morale = row.Length > 55 ? Core.Morale.Clamp(TextCodec.ReadInt(row, 55)) : Core.Morale.Start,
+				LowDays = System.Math.Max(0, TextCodec.ReadInt(row, 56)),
+				Notice = TextCodec.ReadBool(row, 57),
+				Experience = System.Math.Max(0, TextCodec.ReadInt(row, 58)),
+				Gear = TextCodec.Field(row, 59),
+				RaiseAfterDay = TextCodec.ReadLong(row, 60),
 			};
 
 			// Saved before posts (Phase 5): an assigned crew member's post was its spawn block, and it had deployed.

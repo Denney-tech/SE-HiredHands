@@ -314,7 +314,7 @@ namespace HiredHands.Game.Server
 			}
 
 			var one = crew[m_rng.Next(crew.Count)];
-			string text = m_radioLines.Line(Speaker(one), RadioLines.Banter, string.Empty, string.Empty, m_rng.NextDouble());
+			string text = RememberLine(one) ?? m_radioLines.Line(Speaker(one), RadioLines.Banter, string.Empty, string.Empty, m_rng.NextDouble());
 			if (string.IsNullOrEmpty(text))
 				return null;
 			cluster.Add(new KeyValuePair<string, string>(one.Id, text));
@@ -330,6 +330,13 @@ namespace HiredHands.Game.Server
 			try
 			{
 				long identity = TextCodec.ReadLong(f, 1);
+				if (f[0] == TestHooks.NewDayTag)
+				{
+					Log.Info("Hook: new day " + (m_ledger.Day + 1) + ".");
+					NewDay(m_ledger.Day + 1);
+					return;
+				}
+
 				if (f[0] == TestHooks.HireTag && f.Length >= 5)
 				{
 					var offer = new Offer

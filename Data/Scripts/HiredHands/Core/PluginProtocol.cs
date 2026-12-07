@@ -70,7 +70,8 @@ namespace HiredHands.Core
 				.Add(a.Crop).Add(a.Plots).Add(a.GrowthPercent).Add(a.BonusYield)
 				.Add(a.ForageMultiplier)
 				.Add(a.Authority).Add(a.Wants).Add(a.Sells).Add(a.HagglePercent).Add(a.ContractBonusPercent).Add(a.StationsCompared)
-				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute);
+				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute)
+				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade);
 			return sb.ToString();
 		}
 
@@ -221,6 +222,9 @@ namespace HiredHands.Core
 						DeliveryFeePerKm = TextCodec.ReadInt(row, 59),
 						DeliveryBaseSeconds = TextCodec.ReadInt(row, 60),
 						DeliveryKmPerMinute = Math.Max(1, TextCodec.ReadInt(row, 61)),
+						Wages = TextCodec.ReadBool(row, 62),
+						Balance = TextCodec.ReadLong(row, 63),
+						Upgrade = TextCodec.Field(row, 64),
 					};
 					if (a.IdentityId == 0)
 						return result;

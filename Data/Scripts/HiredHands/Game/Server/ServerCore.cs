@@ -113,6 +113,8 @@ namespace HiredHands.Game.Server
 			foreach (var r in RecordCodec.ReadAll(state))
 				m_roster.Add(r);
 			m_offers.Load(state);
+			m_ledger.Load(state);
+			m_memorial.Load(state);
 			m_bots.Init(m_settings, m_mod.ModItem);
 			m_offers.Start();
 			m_plugin.Start();
@@ -154,6 +156,8 @@ namespace HiredHands.Game.Server
 			var sb = new System.Text.StringBuilder();
 			sb.Append(RecordCodec.WriteAll(m_roster.All));
 			sb.Append(Offer.WriteAll(m_offers.Offers));
+			sb.Append(m_ledger.WriteAll());
+			sb.Append(m_memorial.WriteAll());
 			WriteWorldFile(StateFile, sb.ToString());
 			WriteWorldFile(ProjectionDesk.File, m_projections.Save());
 			WriteWorldFile(CrewIdentitiesFile, m_crewIdentities.WriteAll());
@@ -179,6 +183,8 @@ namespace HiredHands.Game.Server
 			foreach (var e in m_plugin.TakeEvents())
 			{
 				NoteDeal(e);
+				if (OnWageEvent(e))
+					continue;
 				if (e.EventName == PluginProtocol.ProjectionAvailableEvent)
 					m_projections.OnPrompt(e, m_roster.FindByIdentity(e.IdentityId));
 				else if (e.EventName == PluginProtocol.EscortThreatEvent)
@@ -202,6 +208,7 @@ namespace HiredHands.Game.Server
 			if (m_tick % 60 == 0)
 			{
 				BanterTick();
+				WagesTick();
 				if (!PluginReady)
 					CareTick();
 			}
@@ -265,6 +272,7 @@ namespace HiredHands.Game.Server
 			Grace(r);
 			string title = m_settings.Tier(r.Role, r.Tier).Name + " " + CrewRoles.DisplayName(r.Role);
 			Log.Info("Hired " + r.Name + " (" + title + ") for " + faction.Tag + " at " + offer.Price + " SC.");
+			m_ledger.Add(faction.FactionId, LedgerCategory.Hiring, -offer.Price);
 			NotifyFaction(faction.FactionId, r.Name + ", " + title + ", has joined " + faction.Tag + ". Post them with the Crew button on a block of yours.");
 			return r;
 		}
@@ -348,7 +356,7 @@ namespace HiredHands.Game.Server
 		/// <summary>The crew member as the line sets see it: the model its body wears (else the one picked for it).</summary>
 		private static RadioSpeaker Speaker(CrewRecord r)
 		{
-			var speaker = new RadioSpeaker { Role = r.Role, Name = FirstName(r.Name) };
+			var speaker = new RadioSpeaker { Role = r.Role, Name = FirstName(r.Name), Mood = Morale.MoodOf(r.Morale) };
 			var body = MyAPIGateway.Entities.GetEntityById(r.CharacterId) as IMyCharacter;
 			var def = body != null ? body.Definition as MyCharacterDefinition : null;
 			if (def == null && !string.IsNullOrEmpty(r.Model))
@@ -513,6 +521,7 @@ namespace HiredHands.Game.Server
 					break;
 
 				case Decision.Died:
+					Remember(r, faction);
 					FactionOps.Kick(faction, r.IdentityId);
 					m_plugin.Forget(r.IdentityId);
 					Forget(r);
@@ -896,6 +905,7 @@ namespace HiredHands.Game.Server
 				CanManage = !m_settings.ManageLeadersOnly || FactionOps.IsLeader(faction, identity),
 				ViewerIdentityId = identity,
 				MaxSquad = m_settings.MaxSquadSize,
+				Wages = m_settings.Wages,
 			};
 			for (int i = 0; i < CrewRoles.Count; i++)
 				view.RoleGridCaps.Add(m_settings.Role((CrewRole)i).MaxPerGrid);
@@ -910,8 +920,11 @@ namespace HiredHands.Game.Server
 				AddBlockName(view, r.BedId);
 				if (r.InGroup && !view.LeaderNames.ContainsKey(r.GroupLeaderIdentityId))
 					view.LeaderNames[r.GroupLeaderIdentityId] = IdentityName(r.GroupLeaderIdentityId);
+				view.Pay[r.Id] = m_settings.WageOf(r.Role, r.Tier);
+				view.NextTierDays[r.Id] = r.Tier + 1 < m_settings.TierCount(r.Role) ? m_settings.ExperienceFor(r.Role, r.Tier + 1) : 0;
 			}
 
+			AddWageLines(view, faction);
 			if (steamId != 0)
 				Net.SendToClient(steamId, MessageCodec.EncodeView(view));
 		}

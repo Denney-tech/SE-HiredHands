@@ -128,9 +128,15 @@ namespace HiredHands.Core
 						continue;
 					if (l.Listener.Length > 0 && !Same(l.Listener, listener))
 						continue;
+					if (l.Mood.Length > 0 && !Same(l.Mood, speaker.Mood))
+						continue;
 					if (!hasDetail && l.Text.Contains("{0}"))
 						continue;
 					usable.Add(l.Text);
+
+					// A line in the speaker's mood comes up twice as often as a plain one.
+					if (l.Mood.Length > 0)
+						usable.Add(l.Text);
 				}
 			}
 
@@ -365,6 +371,7 @@ namespace HiredHands.Core
 			{
 				Event = (l.Event ?? string.Empty).Trim(),
 				Listener = (l.Listener ?? string.Empty).Trim(),
+				Mood = (l.Mood ?? string.Empty).Trim(),
 				Text = (l.Text ?? string.Empty).Trim(),
 				Part = l.Part,
 			};

@@ -86,8 +86,8 @@ Follow the global rule on running games first.
   like players (DESIGN.md "Survival"). Phase 12 done 2026-12-03: the Chef (DESIGN.md "Chef"). Phase 13 done 2026-12-05: the Farmer, with
   hunting and gathering on away teams (DESIGN.md "Farmer"). Phase 14 Broker done 2026-12-06: away teams and home duties
   (DESIGN.md "Broker"). Release prep done 2026-12-06 (private repo Denney-tech/SE-HiredHands; publishing waits on the user). Controls
-  on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Next: the user's in-game test pass (TESTING.md), then Phase 15
-  Wages (the plan); later, researched first: carrier fighters (the plan).
+  on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Phase 15 Wages done 2026-12-07 (DESIGN.md "Wages"). Next: the
+  user's in-game test pass (TESTING.md); later, researched first: carrier fighters (the plan).
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario
   its own faction tag: one world holds the whole run, and a reused tag silently fails `CreateFaction`.
