@@ -125,6 +125,10 @@ namespace HiredHands.Core.Ui
 
 		public Rect Panel { get; private set; }
 
+		/// <summary>The offered models without a helmet, in a world with oxygen (Phase 16): the screen warns about
+		/// them.</summary>
+		public HashSet<string> Helmetless { get; set; }
+
 		public RosterView View { get; private set; }
 
 		public bool CloseRequested { get; private set; }
@@ -618,6 +622,22 @@ namespace HiredHands.Core.Ui
 			return Rules.JoinSquadProblem(r, View.FactionId, View.CanManage, View.ViewerIdentityId, other, View.SquadSize(), View.MaxSquad);
 		}
 
+		/// <summary>Taking a helmetless crew member into a squad (Phase 16, user 2026-12-07): on airless ground it stays
+		/// aboard the vehicle. Null when it doesn't apply.</summary>
+		public string SquadAirNote()
+		{
+			var r = Selected;
+			if (r == null || SelectedInMySquad() || !IsHelmetless(r.Model))
+				return null;
+			return r.Name + " has no helmet: on airless ground they stay aboard, in a pressurized seat or room.";
+		}
+
+		/// <summary>Whether a model has no helmet in this world (<see cref="Helmetless"/>).</summary>
+		public bool IsHelmetless(string model)
+		{
+			return !string.IsNullOrEmpty(model) && Helmetless != null && Helmetless.Contains(model);
+		}
+
 		public string ClearBedProblem()
 		{
 			if (View == null)
@@ -1103,8 +1123,15 @@ namespace HiredHands.Core.Ui
 			if (!m_hasColor)
 				Text(items, m_swatch, "faction", SmallScale, DimText, TextAlign.Center);
 			Button(items, m_btnApply, "Apply appearance", AppearanceProblem() == null);
+			float noteY = m_btnApply.Bottom + 0.008f;
 			if (r.State == CrewState.Deployed && m_models[m_modelIndex] != r.Model)
-				Text(items, new Rect(x, m_btnApply.Bottom + 0.008f, w, 0.026f), "A new model shows when " + r.Name + " next deploys; colour changes at once.", SmallScale, DimText, TextAlign.Left);
+			{
+				Text(items, new Rect(x, noteY, w, 0.026f), "A new model shows when " + r.Name + " next deploys; colour changes at once.", SmallScale, DimText, TextAlign.Left);
+				noteY += 0.028f;
+			}
+
+			if (IsHelmetless(m_models[m_modelIndex]))
+				Text(items, new Rect(x, noteY, w, 0.026f), "No helmet: needs breathable air, stays aboard on airless ground.", SmallScale, DimText, TextAlign.Left);
 		}
 
 		private int PayOf(CrewRecord r)
@@ -1161,7 +1188,7 @@ namespace HiredHands.Core.Ui
 				if (m_btnClearBed.Contains(m_cursorX, m_cursorY))
 					return ClearBedProblem() ?? m_message;
 				if (m_btnSquad.Contains(m_cursorX, m_cursorY))
-					return SquadProblem() ?? m_message;
+					return SquadProblem() ?? SquadAirNote() ?? m_message;
 				if (m_btnEscort.Contains(m_cursorX, m_cursorY))
 					return EscortProblem() ?? m_message;
 				if (SelectedIsPilot() && m_btnFly.Contains(m_cursorX, m_cursorY))

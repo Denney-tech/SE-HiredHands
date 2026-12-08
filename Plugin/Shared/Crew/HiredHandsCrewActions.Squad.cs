@@ -161,7 +161,7 @@ public partial class HiredHandsCrewActions
     protected MyBehaviorTreeState LeaveSeatWithLeader()
     {
         var a = Assignment;
-        if (a != null && a.InGroup && Bot?.HumanoidEntity?.Parent is MyCockpit seat)
+        if (a != null && a.InGroup && Bot?.HumanoidEntity?.Parent is MyCockpit seat && !(m_careNeed == Need.Air && seat == m_careBlock))
         {
             var leaderSeat = LeaderSeat(a);
             if (leaderSeat == null || !MyCubeGridGroups.Static.Mechanical.HasSameGroup(leaderSeat.CubeGrid, seat.CubeGrid))

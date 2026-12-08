@@ -84,6 +84,7 @@ public static class ModLink
         PurseWatch.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
+        DoorControls.Clear();
     }
 
     private static void OnMessage(object payload)
@@ -118,6 +119,12 @@ public static class ModLink
             case PluginMessageKind.DealAnswer:
                 BrokerWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
                 OrderWatch.Answer(message.IdentityId, message.Ordered, message.Proposal);
+                break;
+            case PluginMessageKind.AirRequest:
+                // Answered at once: the mod reads the answer as soon as its request returns.
+                MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.AirReport(message.Request,
+                    HiredHandsCrewActions.AirAt(new VRageMath.Vector3D(message.X, message.Y, message.Z),
+                        Sandbox.Game.Entities.MyEntities.GetEntityById(message.SeatId) as Sandbox.Game.Entities.MyCockpit)));
                 break;
             case PluginMessageKind.VitalsRequest:
                 // Answered at once: the mod reads the answer as soon as its request returns.

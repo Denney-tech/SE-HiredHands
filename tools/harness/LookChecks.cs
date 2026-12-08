@@ -50,9 +50,10 @@ namespace HiredHands.Harness
             Check.Equal("Droid", Looks.GenderOf("Droid", "Default_Astronaut_Female"), "a gender a mod sets is kept");
 
             var r = new CrewRecord { Name = "Ann" };
-            string p = Rules.AirProblem(r, "Astronaut_Nosuit", true);
-            Check.That(p != null && p.Contains("needs air"), "a model that needs air is refused (" + p + ")");
-            Check.That(Rules.AirProblem(r, "NPC_Astronaut", false) == null && Rules.AirProblem(r, string.Empty, true) == null, "sealed suits and the tier's own are fine");
+            string p = Rules.AirNote(r, "Astronaut_Nosuit", true, true);
+            Check.That(p != null && p.Contains("no helmet") && p.Contains("Ann"), "a model without a helmet is allowed, with a note (" + p + ")");
+            Check.That(Rules.AirNote(r, "NPC_Astronaut", false, true) == null && Rules.AirNote(r, string.Empty, true, true) == null, "sealed suits and the tier's own get none");
+            Check.That(Rules.AirNote(r, "Astronaut_Nosuit", true, false) == null, "nor does any model in a world without oxygen");
         }
 
         private static void SettingsLists()

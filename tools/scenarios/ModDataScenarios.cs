@@ -137,7 +137,7 @@ namespace HiredHands.Scenarios
     {
         private static readonly string[] Policeman = { "Policeman_Suit", "Policeman_Helmet", "Policeman_Gloves", "Policeman_Boots" };
 
-        public override int MaxFrames => 3000;
+        public override int MaxFrames => 3400;
 
         public override IEnumerable<int> Run()
         {
@@ -197,11 +197,19 @@ namespace HiredHands.Scenarios
                 Check(!cal.Components.Has<MyNpcAssetModifierComponent>() && !Logged("could not wear"), "keeping its own look, silently (" + Skins(cal) + ")");
             }
 
-            // A helmetless model would choke in vacuum.
+            // A helmetless model is allowed (Phase 16), with a note. It appears only where there is air to breathe, so on
+            // this station in vacuum it takes its post and stays on standby.
+            yield return 130;
+            string bare = Hire(CrewRole.Security, "Nia Nosuit");
             Mark();
-            Send(new Request { Kind = RequestKind.SetAppearance, CrewId = guard, Model = "Astronaut_Nosuit" });
+            Send(new Request { Kind = RequestKind.SetAppearance, CrewId = bare, Model = "Astronaut_Nosuit" });
             yield return 5;
-            Check(Logged("needs air"), "a helmetless model is refused (" + LastReply() + ")");
+            Check(Logged("has no helmet: Nia Nosuit needs breathable air"), "a helmetless model is allowed, with a note (" + LastReply() + ")");
+            Mark();
+            Send(new Request { Kind = RequestKind.Assign, CrewId = bare, BlockId = Station.Cargo.EntityId, Watch = watch });
+            yield return 10;
+            Check(Logged("takes the post") && Logged("stay on standby until it's breathable"), "posted in vacuum, it takes the post and stays on standby (" + LastReply() + ")");
+            Check(Body("Nia Nosuit") == null, "no body appeared in the vacuum");
             Check(GameLogLines("[Hired Hands] ERROR").Count == 0 && GameLogLines("could not wear").Count == 0, "the mod logged no errors and every skin went on");
         }
 

@@ -77,6 +77,17 @@ to do and what should happen.
     conveyors.
 - [ ] **Shelter.** Take a squad member somewhere with solar radiation.
   - Expected: it says "sheltering", goes inside, and comes back after "recovered".
+- [ ] **Crew without a helmet.** Give a guard the suitless astronaut in the crew screen and post it inside a
+  pressurized room on a base in space.
+  - Expected: the screen notes that it needs air; it appears in the room and stays out of vacuum.
+  - Post it outside in vacuum. Expected: it takes the post but stays on standby, and you get a notice saying why.
+  - Open the room to space. Expected: "short of air", and it walks to a pressurized cockpit or room, or shuts the
+    doors letting the air out.
+  - Take it into your squad and stop on airless ground. Expected: it stays aboard in a pressurized seat.
+- [ ] **Airlocks.** Build an airlock whose doors open only through button panels and timers (with vents), and post a
+  helmeted guard on the far side.
+  - Expected: it presses the button on its side once, waits for the cycle, and walks through; the room behind it
+    keeps its air.
 
 ## Session 3: money (the ledger and wages will build on these)
 

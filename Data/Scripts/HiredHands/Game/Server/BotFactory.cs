@@ -35,13 +35,13 @@ namespace HiredHands.Game.Server
 		private string m_chat;
 
 		/// <summary>Character definition names a crew member may wear: every humanoid character in the session,
-		/// other mods' included, sorted, except models that need air (crew go into vacuum).</summary>
+		/// other mods' included, sorted; models without a helmet too (Phase 16: they breathe the air around them).</summary>
 		public static List<string> HumanoidModels()
 		{
 			var list = new List<string>();
 			foreach (var c in MyDefinitionManager.Static.Characters)
 			{
-				if (c != null && c.Enabled && !string.IsNullOrEmpty(c.Name) && c.Skeleton == HumanoidSkeleton && !ModelCatalog.NeedsOxygen(c.Name) && !list.Contains(c.Name))
+				if (c != null && c.Enabled && !string.IsNullOrEmpty(c.Name) && c.Skeleton == HumanoidSkeleton && !list.Contains(c.Name))
 					list.Add(c.Name);
 			}
 

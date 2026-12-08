@@ -74,8 +74,9 @@ are offered.
 5. **Appearance.** Crew arrive dressed for their job: a model and a skin from their tier (a Guard in the Policeman
    skin, a Pilot as an Aviator; see "Looks" below). You can pick another humanoid character model loaded in the
    world, including other mods' models, and a suit colour, or keep the faction colour. The screen offers only models
-   whose health fits the crew member's tier (a Warden needs a 151-health suit or better) and that have a helmet, and
-   shows each model's health. A colour change shows at once. A model change shows the next time the crew member
+   whose health fits the crew member's tier (a Warden needs a 151-health suit or better) and shows each model's
+   health. A model without a helmet (the game's suitless astronaut) is never picked for you; choose one and the crew
+   member breathes the air around it (see "Survival" below). A colour change shows at once. A model change shows the next time the crew member
    deploys.
 6. **Squads.** In the crew screen, **Take into my squad** puts a crew member in your squad (up to MaxSquadSize).
    Crew already deployed within 1 km walk over; the others come out of your faction's medical room or survival kit
@@ -227,7 +228,7 @@ load. Edit it while the world is not running.
 | MealsPerCrew | 4 | Meals a chef keeps in the cargo for each crew member on its grid (0–100) |
 | DeliveryFeePercent / DeliveryFeePerKm | 5 / 1 | A remote order's delivery fee: this share of the goods (0–100) plus these credits a km (0–10000); double for crew other than brokers |
 | DeliveryBaseSeconds / DeliveryKmPerMinute | 60 / 50 | A remote order arrives after these seconds (0–86400) plus a minute per this many km (1–1000000) |
-| Survival | EnergyPercent, OxygenPercent, HydrogenPercent 25; FoodPercent 30; RadiationPercent 40 | Below these shares (above, for radiation) a crew member sees to the need; below half of them (radiation: at 74.5 %, where it starts to hurt) the need is critical (1–99) |
+| Survival | EnergyPercent, OxygenPercent, HydrogenPercent 25; FoodPercent 30; RadiationPercent 40; AirPercent 60 | Below these shares (above, for radiation) a crew member sees to the need; below half of them (radiation: at 74.5 %, where it starts to hurt; air: at the game's 50 %) the need is critical (1–99). AirPercent is the air a crew member without a helmet needs to appear, walk somewhere or stay put |
 | Kit | Meals 2, Medkits 1, OxygenBottles 1, HydrogenBottles 1, Powerkits 1, RadiationKits 1, Extras 4 | What each crew member keeps (bottles and the radiation kit only where those needs exist); quartermasters keep `Extras` more of everything, medics of radiation kits (a medic's medkits follow its tier's `Carry`) |
 | HireLeadersOnly / ManageLeadersOnly | false | Restrict hiring or managing to faction leaders |
 | ChatMessageSet | (empty) | What the crew say; empty keeps the default |
@@ -312,6 +313,13 @@ need only once it falls below its threshold (`<Survival>` below):
   Quartermasters bring crew what they run out of; medics treat radiation too.
 - A squad member goes off alone only when a need is critical: it says so, recovers at the leader's vehicle or the
   nearest friendly grid within 1 km, and rejoins.
+- **Without a helmet**, a crew member breathes the air around it, not a suit tank. It appears only where the air is
+  breathable (its post is kept, and it waits on standby until there is air), never walks anywhere with too little,
+  so it skips work in vacuum, and stays aboard when its squad stops on airless ground. Short of air, it goes to a
+  pressurized room or cockpit, or a powered cryo chamber; with nowhere to go, it shuts the doors letting its room's
+  air out. Without the server plugin it wears its tier's sealed suit instead.
+- **Airlocks:** every crew member opens a door that button panels drive by pressing the button on its side, within
+  6 m, and waits for the cycle (timers, vents) instead of opening the door straight into vacuum.
 - Levels carry over through standby: a crew member comes back as it left. A settings file from an
 earlier version that still names the old `Mercenary` bot or the game's `NpcCombatWeapons` loadouts as defaults is
 moved to the new ones, with a line in the log.
@@ -385,7 +393,9 @@ Events:
 - survival: `hungry`, `low-oxygen`, `low-hydrogen`, `irradiated` and `low-power` (detail: the level), `recharged`
   and `refilled` (detail: the block), `sheltering`, `falling-back` and `starving` (detail: where), `recovered`,
   `nowhere-to-recover`, `resupplied`
-  (detail: what was taken), and `ate` and `used` (detail: the item; no lines by default);
+  (detail: what was taken), and `ate` and `used` (detail: the item; no lines by default); without a helmet,
+  `short-of-air` (detail: the level), `sealing` (detail: the door) and `staying-aboard` (detail: the seat or block
+  it waits at);
 - wages: `ledger-summary` (detail: yesterday's sums), `giving-notice`, `staying`, `quitting`, `raise-asked`,
   `promoted`, `raise-refused`, `bought-own` (detail: what it bought itself), `crew-lost` and `remember` (detail: a
   crewmate's first name; `remember` lines are said in free time for 5 days after a death).

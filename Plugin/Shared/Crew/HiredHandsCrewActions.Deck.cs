@@ -48,6 +48,13 @@ public partial class HiredHandsCrewActions
     /// <summary>The goal cell last reported as out of reach over the deck, so it is reported once.</summary>
     private Vector3I? m_deckToldNoWay;
 
+    /// <summary>When the walk began while the game's navigation still placed the bot where it was (see
+    /// <see cref="NavigationLags"/>); -1 once the walk is planned.</summary>
+    private double m_deckHeldSince = -1;
+
+    /// <summary>The longest a walk waits for the navigation to catch up with the body.</summary>
+    private const double NavigationLagSeconds = 1;
+
     [MyBehaviorTreeAction("HH_GotoUntilArrival", MyBehaviorTreeActionType.INIT)]
     protected void Init_DeckGoto()
     {
@@ -55,19 +62,51 @@ public partial class HiredHandsCrewActions
         m_deckPlannedAt = -1;
         m_deckBest = double.MaxValue;
         m_deckBestAt = Now;
-        Init_GotoUntilArrival();
+        m_deckHeldSince = -1;
+        if (NavigationLags())
+            m_deckHeldSince = Now;
+        else
+            Init_GotoUntilArrival();
+    }
+
+    /// <summary>
+    /// Whether the game's navigation still has the bot more than 1 m from its body. It copies the body's place only in
+    /// its own update, so in the tick a crew member gets out of a seat it still stands in the seat. A walk planned then
+    /// starts from inside the block, which the route planner can't walk from, so it flies the whole way on the jetpack
+    /// (MyBotRoutePlanner.PlanGoto), slowly and bumping along the floor.
+    /// </summary>
+    private bool NavigationLags()
+    {
+        var character = Bot?.HumanoidEntity;
+        return character != null
+            && Vector3D.DistanceSquared(Bot.Navigation.PositionAndOrientation.Translation, character.PositionComp.GetPosition()) > 1;
     }
 
     /// <summary>The game's GotoUntilArrival, or on a vehicle's deck near a planet a walk over its floor cells.</summary>
     [MyBehaviorTreeAction("HH_GotoUntilArrival")]
     protected MyBehaviorTreeState DeckGoto([BTParam] float arrivalRadius)
     {
+        if (m_deckHeldSince >= 0)
+        {
+            if (NavigationLags() && Now - m_deckHeldSince < NavigationLagSeconds)
+                return MyBehaviorTreeState.RUNNING;
+            m_deckHeldSince = -1;
+            Init_GotoUntilArrival();
+        }
+
         var character = Bot?.HumanoidEntity;
         if (character == null || !AiTargetBase.HasTarget())
             return GotoUntilArrival(arrivalRadius);
         UpdateGridRelativeNavTarget();
         var feet = character.PositionComp.GetPosition();
         var target = AiTargetBase.GetTargetPosition(feet);
+        if (GoalWithoutAir(target))
+        {
+            // No helmet, and no air there (Phase 16): the walk fails before it starts, so the tree tries something else.
+            Bot.Navigation.StopImmediate(true);
+            return MyBehaviorTreeState.FAILURE;
+        }
+
         Vector3D down;
         var deck = DeckUnder(feet, target, out down);
         if (deck == null)

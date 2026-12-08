@@ -465,9 +465,10 @@ Research: .claude/docs/crew-skins-research.md.
   definition exists. Vanilla's NPC containers name `NPC_Character`, so they're unchanged.
 - **Gender** (`Looks.GenderOf`): a model on the female animation controller whose definition leaves Gender at the
   game's default Male is Female (Female character variety sets none).
-- **No helmetless models** (`Rules.AirProblem`, `ModelCatalog.NeedsOxygen`): the definition's NeedsOxygen seeds
-  the helmet-open state (`MyCharacterOxygenComponent`) and bots never close it; such models (`Astronaut_Nosuit`)
-  aren't offered, rolled or accepted. The definition field is marked obsolete, so it's read from its builder.
+- **Helmetless models** (`ModelCatalog.Helmetless`): the definition's NeedsOxygen seeds the helmet-open state
+  (`MyCharacterOxygenComponent`) and bots never close it; such models (`Astronaut_Nosuit`) are never rolled, but can
+  be chosen since Phase 16 ("Helmetless crew"). The definition field is marked obsolete, so it's read from its
+  builder.
 
 ## Squads (mod; Phase 7, user decisions 2026-11-27)
 
@@ -622,6 +623,12 @@ a body or a grid.
   - The plugin's seat teleports (stuck pilots, left-behind members) record nothing, so the game searches for a way
     out (`FindBotExitPosition`).
   - A pilot redeployed into its helm appears at the stand spot beside the seat first, so it later gets out there.
+  - **A walk waits for the navigation** (`Init_DeckGoto`, 2026-12-08): the game's navigation copies the body's place
+    only in its own update, so in the tick a bot gets up it still stands in the seat. A walk planned then starts from
+    inside the block, and the route planner flies it by jetpack instead (`MyBotRoutePlanner.PlanGoto`), slowly and
+    bumping along the floor. Every crew walk now waits, up to 1 s, until the navigation is within 1 m of the body.
+    Found by `WalksToPostAndBed`, which failed whenever the bot got out on the bed's side (after `WagesPayday`, on
+    `main` too): its walk back took 900 frames instead of about 330.
 - **Not done:** carrier fighters (launch, fight, return, dock) are a later phase; crew-owned ships were researched
   and not taken up (ships stay player-owned).
 
@@ -679,7 +686,8 @@ Planets and moons first: every field order is refused off a planet. Combat still
 ## Survival (mod and plugin; Phase 11, user decisions 2026-11-28)
 
 Crew have a player's six needs (health, energy, oxygen, hydrogen, food, radiation) and replenish them the player's
-way. Engine facts: `.claude/docs/survival-research.md`.
+way; a body without a helmet needs breathable air instead of suit oxygen ("Helmetless crew"). Engine facts:
+`.claude/docs/survival-research.md`.
 - **Suits** (`Build-BotData.py`; user 2026-11-28: crew are like players, with or without the plugin):
   `HH_Suit(_Female)`, `HH_Armored(_Female)` and `HH_Heavy(_Female)` (100, 150, 200 health) have the NPC suit's look
   with the player suit's survival fields, read from `Characters.sbc` (oxygen use, a hydrogen jetpack, a battery that
@@ -1019,6 +1027,47 @@ off (the ledger's trade amounts and the memorial stay). The rules are in `Core` 
 - **Scenarios:** `WagesPayday` (paid, owed, owed paid first, `/hh ledger`; the scenario hook's "newday" starts a day)
   and `CrewBuysOwnKit` (a medkit, then the upgrade welder, then coffee, into its pack, the station paid).
 
+## Helmetless crew (mod and plugin; Phase 16, user decisions 2026-12-07)
+
+Models whose definition sets `NeedsOxygen` (no helmet to close, such as `Astronaut_Nosuit`) can be chosen for crew.
+Engine facts: `.claude/docs/helmetless-research.md`.
+- **Breathing** (the game's `MyCharacterOxygenComponent`): such a body breathes a pressurized seat's air, else its
+  airtight room's, else the place's (planets only), and never its suit tank. Damage starts at the definition's
+  `PressureLevelForLowDamage` (0.5); in vacuum it dies in about 24 s. With oxygen on, `Need.Air` replaces Oxygen for
+  it (`SurvivalRules`): low below Settings `Survival/AirPercent` (60), critical at the definition's damage level. Air
+  is read live from `EnvironmentOxygenLevel` and never kept on the record.
+- **Choosing a model:** never rolled (`RollLooks` keeps the helmet filter); the appearance pane takes it with a note,
+  `Rules.AirNote` explains it after the change, and the squad button's hover warns (`CrewScreenModel.SquadAirNote`).
+- **Spawning** (`ServerCore.Air`): `AirProblem` asks the plugin for the air at the spawn point's head height, or in
+  the helm seat for a pilot (`AirRequest`/`AirReport`; the plugin's `AirAt` mirrors the game's breathing). Below
+  `AirPercent` the crew member stays on standby and the faction is told once why. A post without air is accepted with
+  that warning (user: posts in vacuum are allowed; spawning waits for air).
+- **Without the plugin** (`ServerCore.SpawnModel`): a helmetless model spawns in its tier's own sealed suit, logged,
+  and keeps the chosen model on the record.
+- **Short of air** (plugin `HiredHandsCrewActions.Air`, `Needs`): it radios "short-of-air" and goes alone, even from
+  a squad (`GoesAlone`), to the nearest air: a free pressurized cockpit with air in it or O2 on its conveyors, a place
+  whose air is at `AirPercent`, and a working, O2-fed cryo chamber last. In a seat it stays until the room around it
+  has air again. With nowhere to go it seals its room ("sealing"): the open doors touching its leaking room within
+  12 m, closed by a button whose action closes them or directly, tried again every 5 s.
+- **Jobs in vacuum are skipped:** every walk (`HH_GotoUntilArrival`, which the care walk uses too) refuses a goal
+  whose air is below `AirPercent`, except the walk to air, logged once per goal; the stuck teleport never lands it
+  without air. A job picker may keep choosing the same airless job, so that crew member idles rather than doing
+  another.
+- **Squads:** on airless ground a helmetless member stays aboard ("staying-aboard") until the leader's air is good,
+  keeps a pressurized seat it breathes from when the leader gets out, and stops staying aboard to fight.
+- **Doors, all crew** (`Crew/DoorControls`, `Patches/DoorPatches`): the game's bots open every enabled door on their
+  route (`MyPathSteering.OpenDoorsAlongPath`). A prefix on `MyDoorBase.ApplyOpenRequest` turns a crew member's
+  request for a closed door that button panels drive into one press of a usable button within 6 m, on its side of
+  the door (the door's passage axis). Buttons count when their action reaches the door directly, through a group, or
+  through timers up to 3 deep (a timer's Stop and OnOff_Off aren't followed). The walk holds at the door
+  (`WaitForClearPathCountdown`) while a cycle runs (a timer counting down, a vent changing pressure, a door moving)
+  and never presses again meanwhile; after 60 s, or with no usable button in reach, the game opens the door itself.
+  Doors no button drives, and other bots, are left to the game. Disabled doors are navmesh obstacles, so crew never
+  route through them; airlocks run by programmable blocks are opaque to this and the door opens directly.
+- **Radio:** `short-of-air`, `sealing` and `staying-aboard`, two lines each.
+- **Scenarios:** `HelmetlessCrewKeepsToAir`, `HelmetlessSquadStaysAboard`, `HelmetlessCrewSealsRoom`,
+  `CrewCyclesButtonDoor` (`tools/scenarios/AirScenarios.cs`), and `CrewWearsSkins`'s helmetless hire posted in vacuum.
+
 ## Controls on Rich HUD (mod; user decisions 2026-12-06)
 
 Chat commands and Ctrl+Alt keys still work; these controls are the easier way. They are drawn with DarkHelmet's Rich
@@ -1135,7 +1184,9 @@ The user does all in-game testing. These gates run instead:
    item, search and steps, the new messages, the broker's Lists button) (2026-12-06: 1924 checks), and wages (pay and
    the hire fee, paydays and what is owed, morale by day and event, quitting, experience and gear, the ledger and its
    summary, the memorial, mood lines, the record, assignment and view fields, the screen's wage line)
-   (2026-12-07: 2034 checks).
+   (2026-12-07: 2034 checks), and helmetless crew (when Air applies, its threshold, levels and care step, going alone,
+   the live reading, the assignment's AirPercent field, the air request and report, the model notes) (2026-12-08:
+   2097 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`
@@ -1221,7 +1272,8 @@ The user does all in-game testing. These gates run instead:
    - (38 pass) crew looks, with the three Workshop mods loaded (Run-Scenarios passes them): a hired Guard wears one
      of its tier's models and the Policeman skin; a Male Astronaut 1 guard wears it through the added component, and
      its saved state carries the component and skin list, whose type and `Default` definition the rebuild needs; a
-     Warden in the Combat Engineer suit has 200 health and no skin component, silently; a helmetless model is refused.
+     Warden in the Combat Engineer suit has 200 health and no skin component, silently; a hire given a helmetless
+     model is told what it means, and posted at the airless cargo it takes the post but stays on standby.
    - (36 pass) posts through the mod's server, by the scenario hook: a hired guard is posted at a button panel and
      first appears at the survival kit; the plugin is told its post, grid, bed and Duty, and the new watch's activity;
      a deployed guard isn't posted twice; an engineer is refused the panel; with the kit off a second guard appears
@@ -1318,6 +1370,16 @@ The user does all in-game testing. These gates run instead:
      the station in its own name, raises the reward by 20% and hands the gold in from its pack; the faction ends up
      with exactly the raised reward (`BrokerFillsAcquisition`). This found that a bot's identity has no bank account
      (the accept failed silently) and the game's million-credit achievement check throwing mid-payout.
+   - (2026-12-08) helmetless crew, on the test station in vacuum with an airtight two-cell room (an air vent on the
+     grid, or the game computes no rooms): a guard without a helmet posted out in vacuum never walks there; when its
+     room is breached it radios "short-of-air" and walks to the pressurized cockpit in vacuum rather than the plain
+     seat in the breached room, and sits unharmed (`HelmetlessCrewKeepsToAir`). A squad member stays aboard in the
+     room's seat while its leader stands on the airless floor and gets up when the leader comes in
+     (`HelmetlessSquadStaysAboard`). With its door left open and nowhere to go it radios "sealing" and shuts the door,
+     and the room is airtight again (`HelmetlessCrewSealsRoom`). A helmeted guard leaving through a door that a button
+     drives through a 3 s timer presses the button once, waits for the timer and walks out, never teleported
+     (`CrewCyclesButtonDoor`). This found that the game computes rooms only with a vent on the grid, and that a room's
+     `Blocks` list is empty outside `GetRooms` (the plugin reads its cells instead).
   Scenario notes: faction tags must be unique across the whole run (one world); `Walk` starts sampling afresh after a scenario wait (the "1.6 m jumps" were waits between walks);
    bots that stand in for players get an idle assignment, or the 2-minute removal pass takes them; the spawn kit is
    random, so the attack scenario hands its member a rifle (a pistol took too long).
@@ -1383,6 +1445,11 @@ The user does all in-game testing. These gates run instead:
   new suit at the next deployment, crew buying kits, gear and drinks from real stations (stations may not stock hand
   tools or weapons), drinks on breaks, the memorial and ledger windows, the wage line's fit on the crew screen, and
   the balance of pay against prices (needs play to tune);
+- helmetless crew in a real game: rooms on ships and bases with real airlocks (several doors, vents and timers,
+  hangar door groups, buttons on both sides, sensors), airlocks run by programmable blocks or other mods, crew
+  walking up to an airlock door from beyond 6 m of its buttons, planets' air at altitude, cryo chambers and cockpits
+  fed by real conveyors, the spawn notice and the crew screen's notes on clients, squads aboard a moving ship, a
+  helmetless pilot at a pressurized helm, and the `_Vanilla` fallback's sealed suit on a server without the plugin;
 - contracts appearing at stations;
 - placeholder adoption timing;
 - kicks on a listen server;

@@ -80,6 +80,12 @@ public partial class HiredHandsCrewActions
         if (a == null || character == null || character.IsDead || character.MarkedForClose)
             return;
 
+        if (DoorControls.Holding(a.IdentityId))
+        {
+            m_moveWatch.Teleported(now); // waiting at a door for its button's cycle (Phase 16) isn't being stuck
+            return;
+        }
+
         var position = character.PositionComp.GetPosition();
         var sample = new MoveSample { Seated = character.Parent != null };
         var goalGrid = m_goalGrid;
@@ -146,6 +152,12 @@ public partial class HiredHandsCrewActions
         if (!found)
         {
             Common.Logger.Warning($"Crew {a.CrewId} is {decision} but no floor next to {near} was found");
+            return;
+        }
+
+        if (SpotWithoutAir(a, character, spot))
+        {
+            Common.Logger.Info($"Crew {a.CrewId} is {decision}, but it has no helmet and there is no air next to {near}; it stays");
             return;
         }
 

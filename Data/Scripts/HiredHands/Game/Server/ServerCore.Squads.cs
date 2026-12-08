@@ -304,9 +304,11 @@ namespace HiredHands.Game.Server
 				return kit.CustomName + " has no respawn point.";
 			var tier = m_settings.Tier(r.Role, r.Tier);
 			RollLooks(r);
-			string model = r.Model;
-			if (!string.IsNullOrEmpty(model) && !HealthBand.Of(tier).Fits(ModelCatalog.MaxHealth(model)))
-				model = string.Empty;
+			string model = SpawnModel(r, tier);
+			string air = AirProblem(r, model, respawn.GetSpawnPosition(), 0, kit.CustomName);
+			if (air != null)
+				return air;
+			m_airTold.Remove(r.Id);
 			long characterId = m_bots.Spawn(model, respawn.GetSpawnPosition(), r.Name, faction.Tag, 0, tier.BotSubtype, tier.WeaponsContainer, PluginReady);
 			m_spawnCooldown[kit.EntityId] = m_tick + SpawnCooldownTicks;
 			var ch = characterId != 0 ? MyAPIGateway.Entities.GetEntityById(characterId) as IMyCharacter : null;
@@ -361,7 +363,7 @@ namespace HiredHands.Game.Server
 				m_leaderGrids[identity] = FindLeaderGrid(leader, faction);
 				Publish(r);
 				SayEvent(r, "squad-joined", string.Empty);
-				Reply(sender, r.Name + " joins your squad and is on the way to you.");
+				Reply(sender, r.Name + " joins your squad and is on the way to you." + SquadAirNote(r));
 				Log.Info(r.Name + " joined " + IdentityName(identity) + "'s squad from where they stood.");
 				return;
 			}
@@ -389,7 +391,7 @@ namespace HiredHands.Game.Server
 			}
 
 			SayEvent(r, "squad-joined", string.Empty);
-			Reply(sender, r.Name + " joins your squad: they're coming out of " + (MyAPIGateway.Entities.GetEntityById(r.SpawnBlockId) as IMyTerminalBlock)?.CustomName + ".");
+			Reply(sender, r.Name + " joins your squad: they're coming out of " + (MyAPIGateway.Entities.GetEntityById(r.SpawnBlockId) as IMyTerminalBlock)?.CustomName + "." + SquadAirNote(r));
 			BroadcastPosts(faction.FactionId);
 		}
 

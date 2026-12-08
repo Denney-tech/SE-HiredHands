@@ -18,7 +18,7 @@ namespace HiredHands.Harness
             "escort-formed", "escort-recruited", "escort-split", "escort-takeover", "escort-leaderless", "escort-contact",
             "flight-start", "flight-arrived", "flight-stopped", "flight-stuck", "flight-aborted", "vehicle-rush", "vehicle-patrol", "vehicle-cover",
             "order-mine", "order-salvage", "order-explore", "order-forage", "hauled", "no-cargo", "no-ore", "low-power", "salvaged", "scout-ore", "scout-wreck", "scout-threat",
-            "hungry", "low-oxygen", "low-hydrogen", "irradiated", "sheltering", "recovered", "nowhere-to-recover", "resupplied", "falling-back", "starving",
+            "hungry", "low-oxygen", "short-of-air", "staying-aboard", "sealing", "low-hydrogen", "irradiated", "sheltering", "recovered", "nowhere-to-recover", "resupplied", "falling-back", "starving",
             "recharged", "refilled", "cooked", "no-ingredients", "harvested", "crops-died", "thirsty-crops", "no-seeds", "foraged", "hunted", "nothing-to-forage",
             "deal-tip", "deal-offer", "bought", "sold", "contract-taken", "contract-done", "deal-arranged", "no-funds", "deal-declined",
             "ordered", "delivered", "no-station", "no-room",

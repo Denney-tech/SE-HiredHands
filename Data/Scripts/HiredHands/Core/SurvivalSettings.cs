@@ -15,6 +15,10 @@ namespace HiredHands.Core
 		public int FoodPercent = 30;
 		public int RadiationPercent = 40;
 
+		/// <summary>Air a helmetless crew member wants around it (Phase 16, user 2026-12-07); the game hurts below
+		/// 50%.</summary>
+		public int AirPercent = 60;
+
 		public void Validate(List<string> warnings)
 		{
 			var d = new SurvivalSettings();
@@ -23,6 +27,7 @@ namespace HiredHands.Core
 			HydrogenPercent = Settings.Range("Survival/HydrogenPercent", HydrogenPercent, 1, 99, d.HydrogenPercent, warnings);
 			FoodPercent = Settings.Range("Survival/FoodPercent", FoodPercent, 1, 99, d.FoodPercent, warnings);
 			RadiationPercent = Settings.Range("Survival/RadiationPercent", RadiationPercent, 1, 99, d.RadiationPercent, warnings);
+			AirPercent = Settings.Range("Survival/AirPercent", AirPercent, 1, 99, d.AirPercent, warnings);
 		}
 	}
 }

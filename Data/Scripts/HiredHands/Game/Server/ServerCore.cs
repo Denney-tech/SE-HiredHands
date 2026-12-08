@@ -403,6 +403,16 @@ namespace HiredHands.Game.Server
 			r.GridName = block.CubeGrid.DisplayName ?? string.Empty;
 			r.Watch = Math.Max(0, Math.Min(Routine.Watches - 1, watch));
 			p = TrySpawn(r, faction);
+			if (p != null && m_spawnWantsAir)
+			{
+				// No air there for a crew member without a helmet (user, 2026-12-07): the post is kept with a warning,
+				// and it appears once the air is breathable.
+				r.State = CrewState.Standby;
+				BroadcastPosts(faction.FactionId);
+				Reply(sender, r.Name + " takes the post " + block.CustomName + " on " + r.GridName + ", watch " + (r.Watch + 1) + ". " + p);
+				return;
+			}
+
 			if (p != null)
 			{
 				r.PostId = before.PostId;
@@ -425,8 +435,6 @@ namespace HiredHands.Game.Server
 				p = "The character model '" + q.Model + "' is not available in this world.";
 			if (p == null && r != null)
 				p = Rules.ModelProblem(r, q.Model, ModelCatalog.MaxHealth(q.Model), HealthBand.Of(m_settings.Tier(r.Role, r.Tier)));
-			if (p == null && r != null)
-				p = Rules.AirProblem(r, q.Model, ModelCatalog.NeedsOxygen(q.Model));
 			if (p != null)
 			{
 				Reply(sender, p);
@@ -444,6 +452,9 @@ namespace HiredHands.Game.Server
 			string note = modelChanged && r.State == CrewState.Deployed ? " The new model shows on their next deployment." : string.Empty;
 			if (modelChanged && !m_bots.CanChooseModel(m_settings.Tier(r.Role, r.Tier).BotSubtype))
 				note = " Their tier's BotSubtype setting does not allow picking models.";
+			string air = modelChanged ? Rules.AirNote(r, r.Model, ModelCatalog.NeedsOxygen(r.Model), MyAPIGateway.Session.SessionSettings.EnableOxygen) : null;
+			if (air != null)
+				note += " " + air;
 			Reply(sender, r.Name + "'s appearance was updated." + note);
 		}
 
@@ -625,6 +636,7 @@ namespace HiredHands.Game.Server
 		/// </summary>
 		private string TrySpawn(CrewRecord r, IMyFaction faction)
 		{
+			m_spawnWantsAir = false;
 			var post = MyAPIGateway.Entities.GetEntityById(r.PostId) as IMyTerminalBlock;
 			if (post == null || post.MarkedForClose)
 				return r.Name + "'s post no longer exists.";
@@ -680,12 +692,10 @@ namespace HiredHands.Game.Server
 				return "Someone just appeared at " + from.CustomName + "; try again in a moment.";
 			var tier = m_settings.Tier(r.Role, r.Tier);
 			RollLooks(r);
-			string model = r.Model;
-			if (!string.IsNullOrEmpty(model) && !HealthBand.Of(tier).Fits(ModelCatalog.MaxHealth(model)))
-			{
-				Log.Info(r.Name + "'s model " + model + " doesn't fit their tier (" + HealthBand.Of(tier).Describe() + "); they wear their tier's own.");
-				model = string.Empty;
-			}
+			string model = SpawnModel(r, tier);
+			string air = AirProblem(r, model, at, seatAtHelm ? helmSeat.EntityId : 0, from.CustomName);
+			if (air != null)
+				return air;
 
 			long characterId = m_bots.Spawn(model, at, r.Name, faction.Tag, post.CubeGrid.EntityId, tier.BotSubtype, tier.WeaponsContainer, PluginReady);
 			m_spawnCooldown[from.EntityId] = m_tick + SpawnCooldownTicks;
@@ -716,12 +726,14 @@ namespace HiredHands.Game.Server
 			Publish(r);
 			if (placeholder != 0 && placeholder != botIdentity)
 				FactionOps.Kick(faction, placeholder);
+			m_airTold.Remove(r.Id);
 			Log.Info(r.Name + " appeared at " + from.CustomName + " (" + (seatAtHelm ? "seated at the helm" : from == bed ? "bed" : from == medical ? "medical" : "post") + ") for their post " + post.CustomName + ".");
 			return null;
 		}
 
 		/// <summary>Rolls what the record doesn't have yet: a model from the tier's Models that is loaded, sealed and in
-		/// its health band (none: the bot definition's own), and a skin set from its Skins (kept for good).</summary>
+		/// its health band (none: the bot definition's own), and a skin set from its Skins (kept for good). A model
+		/// without a helmet is never rolled: only a player picks one (Phase 16).</summary>
 		private void RollLooks(CrewRecord r)
 		{
 			var tier = m_settings.Tier(r.Role, r.Tier);
