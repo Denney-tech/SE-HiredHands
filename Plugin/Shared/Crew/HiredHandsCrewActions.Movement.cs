@@ -176,14 +176,9 @@ public partial class HiredHandsCrewActions
     /// player's seat change would; false when none is free, and it lands next to the leader's seat instead.</summary>
     private bool BoardLeftBehind(Assignment a, MyCharacter character, MyCockpit leaderSeat)
     {
-        var seat = FreeSeat(leaderSeat.CubeGrid, a.IdentityId, leaderSeat.PositionComp.GetPosition(), false);
+        // Without a helmet, only a seat with air (Phase 16), else the floor beside the leader's seat if it has air.
+        var seat = FreeSeat(leaderSeat.CubeGrid, a.IdentityId, leaderSeat.PositionComp.GetPosition(), false, s => !SeatWithoutAir(a, character, s));
         MatrixD spot;
-        if (seat != null && SeatWithoutAir(a, character, seat))
-        {
-            Common.Logger.Info($"Crew {a.CrewId} is LeftBehind, but it has no helmet and {seat.DisplayNameText} has no air; it stays");
-            return true;
-        }
-
         if (seat == null)
         {
             if (!StandSpot.TryFind(leaderSeat, out spot))

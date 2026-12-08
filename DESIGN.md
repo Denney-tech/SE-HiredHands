@@ -1059,7 +1059,8 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   0.25 m. A deck walk (a vehicle's deck near a planet) keeps to cells with air, and fails rather than taking the
   game's unchecked walk when only airless cells block it. The game's own navmesh walks check only the goal, so a
   route through a vented corridor between two rooms with air is still walked. No recovery teleport (stuck, left
-  behind, a stuck pilot into its helm) lands it without air: the spot, or the seat's own air for a seat. A job
+  behind, a stuck pilot into its helm) lands it without air: the spot, or the seat's own air for a seat; boarding
+  and a left-behind fetch pick the nearest free seat with air, not just the nearest (`FreeSeat`'s filter). A job
   picker may keep choosing the same airless job, so that crew member idles rather than doing another.
 - **Squads:** on airless ground a helmetless member stays aboard ("staying-aboard") until the leader's air is good
   and there is air where it would get up (the leader may sit in another pressurized cockpit out in vacuum). It keeps
