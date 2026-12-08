@@ -234,12 +234,13 @@ public partial class HiredHandsCrewActions
         Func<DeckCell, bool> isGoal = c => Vector3D.Distance(Level(deck.GridIntegerToWorld(Grid(c)), down), goal) <= near;
         Func<DeckCell, bool> standable = c => StandSpot.IsStandable(deck, Grid(c), downStep, height);
 
-        // Without a helmet, only over cells with air; where it stands now and the goal's cells (a pressurized seat
-        // gives its own) are let through.
+        // Without a helmet, only over cells with air. Where it stands now is let through, and the goal's cells when
+        // the goal is a pressurized seat, which gives its own air to whoever sits in it.
         double wanted = checkAir && RouteNeedsAir() ? AirWanted(Assignment, Bot.HumanoidEntity) : 0;
+        bool seatGoal = deck.GetCubeBlock(deck.WorldToGridInteger(target))?.FatBlock is MyCockpit seat && seat.BlockDefinition.IsPressurized;
         Func<DeckCell, bool> walkable = wanted <= 0
             ? standable
-            : c => standable(c) && (c.Equals(start) || isGoal(c) || CellAir(deck, Grid(c)) >= wanted);
+            : c => standable(c) && (c.Equals(start) || (seatGoal && isGoal(c)) || CellAir(deck, Grid(c)) >= wanted);
         if (DeckPath.Find(start, Cell(downStep), walkable, isGoal, m_deckPath))
             return true;
         var t = deck.WorldToGridInteger(target);

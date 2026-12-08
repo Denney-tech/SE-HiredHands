@@ -212,11 +212,18 @@ public partial class HiredHandsCrewActions
         return BlockAir(block) >= wanted;
     }
 
-    /// <summary>For a body without a helmet, whether a block is reachable without losing its air: a pressurized seat,
-    /// or a block where there is air to breathe.</summary>
+    /// <summary>For a body without a helmet, whether a block is reachable without losing its air: a pressurized seat
+    /// that has air to give (its own, or O2 over conveyors; a cryo chamber must also work), or a block where there is
+    /// air to breathe.</summary>
     private bool GivesAirAround(Assignment a, MyTerminalBlock block)
     {
-        return (block is MyCockpit seat && seat.BlockDefinition.IsPressurized) || BlockAir(block) >= AirWanted(a, Bot?.HumanoidEntity);
+        double wanted = AirWanted(a, Bot?.HumanoidEntity);
+        if (block is MyCryoChamber cryo && cryo.BlockDefinition.IsPressurized && cryo.IsWorking && SeatGivesGas(cryo, MyCharacterOxygenComponent.OxygenId))
+            return true;
+        if (block is MyCockpit seat && seat is not MyCryoChamber && seat.BlockDefinition.IsPressurized
+            && (seat.OxygenFillLevel >= wanted || SeatGivesGas(seat, MyCharacterOxygenComponent.OxygenId)))
+            return true;
+        return BlockAir(block) >= wanted;
     }
 
     /// <summary>The air beside a block (its grid's room there, else the planet's): <see cref="AirAt"/> on the block's

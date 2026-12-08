@@ -261,10 +261,14 @@ namespace HiredHands.Core
 			return steps;
 		}
 
-		/// <summary>The most urgent need, or null: critical before low, then in <see cref="All"/>'s order (health,
-		/// energy, oxygen, hydrogen, food, radiation). <paramref name="levels"/> holds each need's level.</summary>
+		/// <summary>The most urgent need, or null: air first whenever it is low (a body without a helmet dies within
+		/// seconds without it, Phase 16), then critical before low, in <see cref="All"/>'s order (health, energy,
+		/// oxygen, hydrogen, food, radiation). <paramref name="levels"/> holds each need's level.</summary>
 		public static Need? Worst(IDictionary<Need, NeedLevel> levels)
 		{
+			NeedLevel air;
+			if (levels.TryGetValue(Need.Air, out air) && air != NeedLevel.Ok)
+				return Need.Air;
 			Need? low = null;
 			foreach (var n in All)
 			{

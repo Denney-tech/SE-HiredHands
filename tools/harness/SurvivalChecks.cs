@@ -140,6 +140,7 @@ namespace HiredHands.Harness
             Check.That(SurvivalRules.GoesAlone(true, Need.Air, NeedLevel.Low, false), "a squad member short of air goes before it is hurt");
             Check.That(SurvivalRules.Retreats(Need.Air) && SurvivalRules.LowEvent(Need.Air) == "short-of-air", "it falls back from a fight and says so");
             Check.Equal((Need?)Need.Air, SurvivalRules.Worst(new Dictionary<Need, NeedLevel> { { Need.Health, NeedLevel.Critical }, { Need.Air, NeedLevel.Critical } }), "air comes before everything");
+            Check.Equal((Need?)Need.Air, SurvivalRules.Worst(new Dictionary<Need, NeedLevel> { { Need.Food, NeedLevel.Critical }, { Need.Air, NeedLevel.Low } }), "low air comes before critical food");
             Check.That(SurvivalRules.Done(Need.Air, 0.6, t, CareStep.Air) && !SurvivalRules.Done(Need.Air, 0.59, t, CareStep.Air), "done once the air is back to 60%");
             var v = new Vitals { Health = 1, Air = 0.2 };
             Check.That(v.Get(Need.Air) == 0.2 && v.Encode() == "1,,,,,," && Vitals.Decode(v.Encode()).Air == Vitals.None, "air is read live, never kept on the record");

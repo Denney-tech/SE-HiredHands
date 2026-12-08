@@ -1053,10 +1053,13 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   whose air is at `AirPercent`, and a working, O2-fed cryo chamber last. In a seat it stays until the room around it
   has air again. With nowhere to go it seals its room ("sealing"): the open doors touching its leaking room within
   12 m, closed by a button whose action closes them or directly, tried again every 5 s. Low air ends any other care
-  under way (resting for food, say) unless that care is breathing from its seat.
+  under way (resting for food, say) unless that care is breathing from its seat, and low air comes before every
+  other need, critical ones too (`SurvivalRules.Worst`). Other care picks a pressurized seat only if it has air to
+  give (`GivesAirAround`).
 - **Jobs in vacuum are skipped:** every walk (`HH_GotoUntilArrival`, which the care walk uses too) refuses a goal
   whose air is too thin, except the walk to air, logged once per goal; the goal's air is read again every 0.5 s or
-  0.25 m. A deck walk (a vehicle's deck near a planet) keeps to cells with air, and fails rather than taking the
+  0.25 m. A deck walk (a vehicle's deck near a planet) keeps to cells with air (the goal's cells too, unless the
+  goal is a pressurized seat), and fails rather than taking the
   game's unchecked walk when only airless cells block it. The game's own navmesh walks check only the goal, so a
   route through a vented corridor between two rooms with air is still walked. No recovery teleport (stuck, left
   behind, a stuck pilot into its helm) lands it without air: the spot, or the seat's own air for a seat; boarding
