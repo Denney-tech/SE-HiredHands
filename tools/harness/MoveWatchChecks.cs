@@ -59,6 +59,17 @@ namespace HiredHands.Harness
             Check.Equal(MoveDecision.None, w.Update(45, Goal(1, 30)), "after a teleport the stuck clock starts again");
             Check.Equal(MoveDecision.None, w.Update(60, Goal(1, 30)), "15 s without progress after it is not stuck");
             Check.Equal(MoveDecision.Stuck, w.Update(65, Goal(1, 30)), "20 s without progress after it is");
+
+            // Waiting at an airlock door (Phase 16) restarts the stuck clock but starts no teleport cooldown.
+            w = new MoveWatch();
+            w.Update(0, Goal(1, 30));
+            w.Paused(10);
+            w.Update(11, Goal(1, 30));
+            Check.Equal(MoveDecision.None, w.Update(30, Goal(1, 30)), "19 s after a door wait is not stuck");
+            Check.Equal(MoveDecision.Stuck, w.Update(31, Goal(1, 30)), "20 s after a door wait is");
+            w = new MoveWatch();
+            w.Paused(10);
+            Check.Equal(MoveDecision.LeftBehind, w.Update(11, Home(5000)), "a door wait doesn't hold back a left-behind fetch");
         }
 
         private static MoveSample Goal(long key, double distance)

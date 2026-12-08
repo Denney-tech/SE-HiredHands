@@ -291,6 +291,7 @@ namespace HiredHands.Game.Server
 		/// </summary>
 		private string SpawnForSquad(CrewRecord r, IMyFaction faction, IMyCharacter leader)
 		{
+			m_spawnWantsAir = false;
 			if (leader == null)
 				return "their leader isn't here.";
 			var kit = KitNear(leader, faction);
@@ -384,7 +385,10 @@ namespace HiredHands.Game.Server
 			string spawn = SpawnForSquad(r, faction, leader);
 			if (spawn != null)
 			{
-				if (r.State == CrewState.Reserve)
+				// Too little air at the kit (Phase 16): it stays in the squad on standby and comes out once there is air.
+				if (r.State == CrewState.Reserve && m_spawnWantsAir)
+					r.State = CrewState.Standby;
+				else if (r.State == CrewState.Reserve)
 					SquadRules.Leave(r);
 				Reply(sender, spawn);
 				return;

@@ -559,6 +559,9 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.FAILURE;
         var v = ReadVitals(character);
         bool fighting = Fighting();
+        if (m_careBlock != null && m_careNeed != Need.Air && Breathing(character) && v.Air >= 0 && v.Air < AirWanted(a, character))
+            FinishCare(a, false); // the air ran low during other care (resting for food, say): air comes first
+
         if (m_careBlock != null)
         {
             if (fighting && (!SurvivalRules.Retreats(m_careNeed) || m_careStep == CareStep.Rest || m_aboard))

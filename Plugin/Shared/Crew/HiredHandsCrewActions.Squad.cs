@@ -156,12 +156,15 @@ public partial class HiredHandsCrewActions
         return false;
     }
 
-    /// <summary>Gets out of a seat when the leader isn't seated, or sits on another ship. Always succeeds.</summary>
+    /// <summary>Gets out of a seat when the leader isn't seated, or sits on another ship; not a seat a crew member
+    /// without a helmet breathes from (Phase 16), then it stays aboard. Always succeeds.</summary>
     [MyBehaviorTreeAction("HH_LeaveSeatWithLeader", ReturnsRunning = false)]
     protected MyBehaviorTreeState LeaveSeatWithLeader()
     {
         var a = Assignment;
-        if (a != null && a.InGroup && Bot?.HumanoidEntity?.Parent is MyCockpit seat && !(m_careNeed == Need.Air && seat == m_careBlock))
+        var character = Bot?.HumanoidEntity;
+        if (a != null && a.InGroup && character?.Parent is MyCockpit seat && !(m_careNeed == Need.Air && seat == m_careBlock)
+            && !BreathesFromSeat(a, character, seat))
         {
             var leaderSeat = LeaderSeat(a);
             if (leaderSeat == null || !MyCubeGridGroups.Static.Mechanical.HasSameGroup(leaderSeat.CubeGrid, seat.CubeGrid))

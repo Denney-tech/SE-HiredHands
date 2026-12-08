@@ -29,8 +29,14 @@ public partial class HiredHandsCrewActions
     /// <summary>How often a breathing squad member checks whether its leader is on airless ground.</summary>
     private const double AboardCheckSeconds = 2;
 
-    /// <summary>How long a walk's goal keeps its air reading.</summary>
-    private const double GoalAirSeconds = 2;
+    /// <summary>How long a walk's goal keeps its air reading, and how far it may move meanwhile: a goal at a room's
+    /// edge can step out of the air.</summary>
+    private const double GoalAirSeconds = 0.5;
+
+    private const double GoalAirMeters = 0.25;
+
+    /// <summary>How much above the definition's damage level a breathing body wants its air.</summary>
+    private const double AirMargin = 0.05;
 
     private static readonly List<MyEntity> s_airNear = new();
 
@@ -101,15 +107,18 @@ public partial class HiredHandsCrewActions
         return character?.OxygenComponent != null && character.OxygenComponent.NeedsOxygenFromSuit && MySession.Static.Settings.EnableOxygen;
     }
 
-    /// <summary>The share of air a breathing crew member wants (Survival's AirPercent).</summary>
-    private static double AirWanted(Assignment a)
+    /// <summary>The share of air a breathing crew member wants: Survival's AirPercent, and above the air where its
+    /// definition starts to hurt it (PressureLevelForLowDamage, 0.5 for the game's own; a mod's may be higher).</summary>
+    private static double AirWanted(Assignment a, MyCharacter character)
     {
-        return SurvivalRules.Threshold(Need.Air, a.Survival, a.InjuredPercent);
+        double wanted = SurvivalRules.Threshold(Need.Air, a.Survival, a.InjuredPercent);
+        double damage = character?.Definition?.PressureLevelForLowDamage ?? 0;
+        return damage > 0 && damage < 1 ? System.Math.Max(wanted, System.Math.Min(1, damage + AirMargin)) : wanted;
     }
 
     /// <summary>
     /// No walk takes a crew member without a helmet where there is too little air (user, 2026-12-07: jobs in vacuum
-    /// are skipped), except its walk to air. The goal's air is read again when it moves or every 2 s.
+    /// are skipped), except its walk to air. The goal's air is read again when it moves or every half second.
     /// </summary>
     private bool GoalWithoutAir(Vector3D goal)
     {
@@ -117,13 +126,14 @@ public partial class HiredHandsCrewActions
         var character = Bot?.HumanoidEntity;
         if (a == null || !Breathing(character) || (m_careBlock != null && m_careNeed == Need.Air))
             return false;
-        if (Vector3D.DistanceSquared(goal, m_airGoal) > 1 || Now - m_airGoalAt > GoalAirSeconds)
+        bool moved = Vector3D.DistanceSquared(goal, m_airGoal) > GoalAirMeters * GoalAirMeters;
+        if (moved || Now - m_airGoalAt > GoalAirSeconds)
         {
             bool was = m_airGoalBad && Vector3D.DistanceSquared(goal, m_airGoal) <= 1;
             m_airGoal = goal;
             m_airGoalAt = Now;
             double air = GoalAir(goal);
-            m_airGoalBad = air < AirWanted(a);
+            m_airGoalBad = air < AirWanted(a, character);
             if (m_airGoalBad && !was)
                 Common.Logger.Info($"Crew {a.CrewId} has no helmet and won't walk to ({goal.X:0.0}, {goal.Y:0.0}, {goal.Z:0.0}): the air there is at {air * 100:0}%");
         }
@@ -141,16 +151,31 @@ public partial class HiredHandsCrewActions
     /// <summary>
     /// Whether the walk to air is done: back in air (a body in a pressurized seat waits until the room around the seat
     /// has air again, since the seat's own oxygen is what it breathes there); a squad member staying aboard waits until
-    /// its leader has air.
+    /// its leader has air, and there is air where it would get up (the leader may sit in another pressurized cockpit
+    /// out in vacuum).
     /// </summary>
     private bool AirDone(Assignment a, MyCharacter character, double air)
     {
-        double wanted = AirWanted(a);
+        double wanted = AirWanted(a, character);
+        bool seated = character.Parent is MyCockpit seat && seat.BlockDefinition.IsPressurized;
+        double around = seated ? AirAt(character.Parent.PositionComp.WorldAABB.Center, null) : air;
         if (m_aboard)
-            return LeaderAir(a) >= wanted;
-        if (character.Parent is MyCockpit seat && seat.BlockDefinition.IsPressurized)
-            return AirAt(seat.PositionComp.WorldAABB.Center, null) >= wanted;
-        return air >= wanted;
+            return LeaderAir(a) >= wanted && around >= wanted;
+        return around >= wanted;
+    }
+
+    /// <summary>Whether a breathing crew member lives on its pressurized seat's own oxygen: the place around the seat
+    /// has too little air to get up into.</summary>
+    private bool BreathesFromSeat(Assignment a, MyCharacter character, MyCockpit seat)
+    {
+        return Breathing(character) && seat.BlockDefinition.IsPressurized && AirAt(seat.PositionComp.WorldAABB.Center, null) < AirWanted(a, character);
+    }
+
+    /// <summary>Whether a breathing crew member put into a seat would be without air: the seat's own oxygen when it is
+    /// pressurized, else the place around it.</summary>
+    private bool SeatWithoutAir(Assignment a, MyCharacter character, MyCockpit seat)
+    {
+        return Breathing(character) && AirAt(seat.PositionComp.WorldAABB.Center, seat) < AirWanted(a, character);
     }
 
     /// <summary>
@@ -171,7 +196,7 @@ public partial class HiredHandsCrewActions
     {
         if (m_noShelter.Contains(block.EntityId))
             return false;
-        double wanted = AirWanted(a);
+        double wanted = AirWanted(a, Bot?.HumanoidEntity);
         if (block is MyCockpit seat)
         {
             if ((seat.Pilot != null && seat.Pilot != Bot?.HumanoidEntity) || CrewRegistry.Reservations.IsHeldByOther(a.IdentityId, SeatKey(seat.EntityId), Now))
@@ -191,7 +216,7 @@ public partial class HiredHandsCrewActions
     /// or a block where there is air to breathe.</summary>
     private bool GivesAirAround(Assignment a, MyTerminalBlock block)
     {
-        return (block is MyCockpit seat && seat.BlockDefinition.IsPressurized) || BlockAir(block) >= AirWanted(a);
+        return (block is MyCockpit seat && seat.BlockDefinition.IsPressurized) || BlockAir(block) >= AirWanted(a, Bot?.HumanoidEntity);
     }
 
     /// <summary>The air beside a block (its grid's room there, else the planet's): <see cref="AirAt"/> on the block's
@@ -217,7 +242,7 @@ public partial class HiredHandsCrewActions
         if (!a.InGroup || !Breathing(character) || Now < m_nextAboardCheck)
             return false;
         m_nextAboardCheck = Now + AboardCheckSeconds;
-        if (LeaderAir(a) >= AirWanted(a))
+        if (LeaderAir(a) >= AirWanted(a, character))
             return false;
         var block = FindAir(a, character, CareBlocks(a, character, SurvivalRules.BlockRangeMeters));
         if (block == null)
@@ -264,6 +289,6 @@ public partial class HiredHandsCrewActions
     /// skip it then).</summary>
     private bool SpotWithoutAir(Assignment a, MyCharacter character, MatrixD spot)
     {
-        return Breathing(character) && AirAt(spot.Translation + (spot.Up * 0.9), null) < AirWanted(a);
+        return Breathing(character) && AirAt(spot.Translation + (spot.Up * 0.9), null) < AirWanted(a, character);
     }
 }

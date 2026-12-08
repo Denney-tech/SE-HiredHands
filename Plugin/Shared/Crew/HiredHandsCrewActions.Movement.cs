@@ -82,7 +82,7 @@ public partial class HiredHandsCrewActions
 
         if (DoorControls.Holding(a.IdentityId))
         {
-            m_moveWatch.Teleported(now); // waiting at a door for its button's cycle (Phase 16) isn't being stuck
+            m_moveWatch.Paused(now); // waiting at a door for its button's cycle (Phase 16) isn't being stuck
             return;
         }
 
@@ -178,11 +178,23 @@ public partial class HiredHandsCrewActions
     {
         var seat = FreeSeat(leaderSeat.CubeGrid, a.IdentityId, leaderSeat.PositionComp.GetPosition(), false);
         MatrixD spot;
+        if (seat != null && SeatWithoutAir(a, character, seat))
+        {
+            Common.Logger.Info($"Crew {a.CrewId} is LeftBehind, but it has no helmet and {seat.DisplayNameText} has no air; it stays");
+            return true;
+        }
+
         if (seat == null)
         {
             if (!StandSpot.TryFind(leaderSeat, out spot))
             {
                 Common.Logger.Warning($"Crew {a.CrewId} is LeftBehind but its leader's ship has no free seat or floor");
+                return true;
+            }
+
+            if (SpotWithoutAir(a, character, spot))
+            {
+                Common.Logger.Info($"Crew {a.CrewId} is LeftBehind, but it has no helmet and there is no air next to {leaderSeat.DisplayNameText}; it stays");
                 return true;
             }
 
@@ -214,6 +226,12 @@ public partial class HiredHandsCrewActions
         if (a.Role != CrewRole.Pilot || !(goalGrid.GetCubeBlock(m_goalMin)?.FatBlock is MyCockpit seat) || !seat.EnableShipControl || seat.Pilot != null
             || (!a.InSquad && seat.EntityId != a.PostId))
             return false;
+        if (SeatWithoutAir(a, character, seat))
+        {
+            Common.Logger.Info($"Crew {a.CrewId} is Stuck on the way to its helm, but it has no helmet and {seat.DisplayNameText} has no air; it stays");
+            return true;
+        }
+
         SeatTeleported(seat, character);
         Bot.Navigation.StopImmediate(true);
         AiTargetBase.UnsetTarget();

@@ -1035,7 +1035,9 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   airtight room's, else the place's (planets only), and never its suit tank. Damage starts at the definition's
   `PressureLevelForLowDamage` (0.5); in vacuum it dies in about 24 s. With oxygen on, `Need.Air` replaces Oxygen for
   it (`SurvivalRules`): low below Settings `Survival/AirPercent` (60), critical at the definition's damage level. Air
-  is read live from `EnvironmentOxygenLevel` and never kept on the record.
+  is read live from `EnvironmentOxygenLevel` and never kept on the record. The air the plugin wants for walks,
+  refuges and recovery (`AirWanted`) is `AirPercent`, or 5% above the damage level when a mod's definition sets it
+  higher.
 - **Choosing a model:** never rolled (`RollLooks` keeps the helmet filter); the appearance pane takes it with a note,
   `Rules.AirNote` explains it after the change, and the squad button's hover warns (`CrewScreenModel.SquadAirNote`).
 - **Spawning** (`ServerCore.Air`): `AirProblem` asks the plugin for the air at the spawn point's head height, or in
@@ -1043,25 +1045,38 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   `AirPercent` the crew member stays on standby and the faction is told once why. A post without air is accepted with
   that warning (user: posts in vacuum are allowed; spawning waits for air).
 - **Without the plugin** (`ServerCore.SpawnModel`): a helmetless model spawns in its tier's own sealed suit, logged,
-  and keeps the chosen model on the record.
+  and keeps the chosen model on the record. So does it with an older plugin, which answers the handshake with the
+  same protocol but not the air request (`PluginLink.AnswersAir`, a synchronous probe). A Reserve hire joining a
+  squad at a kit without air stays in the squad on standby and comes out when there is air (`Redeploy`).
 - **Short of air** (plugin `HiredHandsCrewActions.Air`, `Needs`): it radios "short-of-air" and goes alone, even from
   a squad (`GoesAlone`), to the nearest air: a free pressurized cockpit with air in it or O2 on its conveyors, a place
   whose air is at `AirPercent`, and a working, O2-fed cryo chamber last. In a seat it stays until the room around it
   has air again. With nowhere to go it seals its room ("sealing"): the open doors touching its leaking room within
-  12 m, closed by a button whose action closes them or directly, tried again every 5 s.
+  12 m, closed by a button whose action closes them or directly, tried again every 5 s. Low air ends any other care
+  under way (resting for food, say) unless that care is breathing from its seat.
 - **Jobs in vacuum are skipped:** every walk (`HH_GotoUntilArrival`, which the care walk uses too) refuses a goal
-  whose air is below `AirPercent`, except the walk to air, logged once per goal; the stuck teleport never lands it
-  without air. A job picker may keep choosing the same airless job, so that crew member idles rather than doing
-  another.
-- **Squads:** on airless ground a helmetless member stays aboard ("staying-aboard") until the leader's air is good,
-  keeps a pressurized seat it breathes from when the leader gets out, and stops staying aboard to fight.
+  whose air is too thin, except the walk to air, logged once per goal; the goal's air is read again every 0.5 s or
+  0.25 m. A deck walk (a vehicle's deck near a planet) keeps to cells with air, and fails rather than taking the
+  game's unchecked walk when only airless cells block it. The game's own navmesh walks check only the goal, so a
+  route through a vented corridor between two rooms with air is still walked. No recovery teleport (stuck, left
+  behind, a stuck pilot into its helm) lands it without air: the spot, or the seat's own air for a seat. A job
+  picker may keep choosing the same airless job, so that crew member idles rather than doing another.
+- **Squads:** on airless ground a helmetless member stays aboard ("staying-aboard") until the leader's air is good
+  and there is air where it would get up (the leader may sit in another pressurized cockpit out in vacuum). It keeps
+  a pressurized seat it breathes from when the leader gets out (`BreathesFromSeat`), and stops staying aboard to
+  fight.
 - **Doors, all crew** (`Crew/DoorControls`, `Patches/DoorPatches`): the game's bots open every enabled door on their
   route (`MyPathSteering.OpenDoorsAlongPath`). A prefix on `MyDoorBase.ApplyOpenRequest` turns a crew member's
   request for a closed door that button panels drive into one press of a usable button within 6 m, on its side of
   the door (the door's passage axis). Buttons count when their action reaches the door directly, through a group, or
-  through timers up to 3 deep (a timer's Stop and OnOff_Off aren't followed). The walk holds at the door
-  (`WaitForClearPathCountdown`) while a cycle runs (a timer counting down, a vent changing pressure, a door moving)
-  and never presses again meanwhile; after 60 s, or with no usable button in reach, the game opens the door itself.
+  through timers up to 3 deep (a timer's Stop and OnOff_Off aren't followed; a timer reached again by a shorter path
+  is followed again). A button whose direct action on the door doesn't open it (OnOff_On, say) isn't pressed to
+  open it. The walk holds at the door (`WaitForClearPathCountdown`) while a cycle runs (a timer counting down, a vent
+  changing pressure, a door moving) and never presses again meanwhile; the wait doesn't count as being stuck and
+  starts no teleport cooldown (`MoveWatch.Paused`). After 60 s, or with no usable button in reach, the game opens
+  the door itself; coming back to the door more than 3 s later is a new crossing. A button on the far side is used
+  only when none on the near side is in reach: pressing it keeps the cycle, where opening the door directly would
+  vent it.
   Doors no button drives, and other bots, are left to the game. Disabled doors are navmesh obstacles, so crew never
   route through them; airlocks run by programmable blocks are opaque to this and the door opens directly.
 - **Radio:** `short-of-air`, `sealing` and `staying-aboard`, two lines each.

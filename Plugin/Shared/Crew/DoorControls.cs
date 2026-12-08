@@ -76,6 +76,9 @@ internal static class DoorControls
         Toggle,
         Open,
         Close,
+
+        /// <summary>Something else done to the door itself (OnOff_On, say), which doesn't open it.</summary>
+        Other,
     }
 
     internal static void Clear()
@@ -94,9 +97,11 @@ internal static class DoorControls
     internal static bool CycleThrough(MyDoorBase door, long identity, Vector3D at)
     {
         var driving = ButtonsFor(door);
-        var buttons = driving.Where(b => b.On(door) != DoorAction.Close && Usable(b, identity) && b.Distance(at) <= ReachMeters).ToList();
+        var buttons = driving.Where(b => (b.On(door) is DoorAction.Open or DoorAction.Cycle) && Usable(b, identity) && b.Distance(at) <= ReachMeters).ToList();
         double now = Now;
-        bool first = !s_holding.TryGetValue(identity, out var hold) || hold.Door != door.EntityId;
+
+        // A new crossing: another door, or the same door again after the walk had left it.
+        bool first = !s_holding.TryGetValue(identity, out var hold) || hold.Door != door.EntityId || now - hold.Last > QuietSeconds;
         if (first && (driving.Count > 0 || s_said.Add((identity, door.EntityId))))
             Common.Logger.Info($"Crew {identity} at {door.DisplayNameText}: {driving.Count} buttons drive it, {buttons.Count} in reach to open it");
         if (buttons.Count == 0)
@@ -313,12 +318,16 @@ internal static class DoorControls
 
         foreach (var target in targets)
         {
-            if (target == null || !b.Drives.Add(target))
+            if (target == null)
                 continue;
-            if (target is MyDoorBase door && timer == null)
-                b.Direct[door.EntityId] = action == "Open_On" ? DoorAction.Open : action == "Open_Off" ? DoorAction.Close : action == "Open" ? DoorAction.Toggle : DoorAction.Cycle;
-            if (target is MyTimerBlock next && depth < TimerDepth && action != "Stop" && action != "OnOff_Off")
+            if (b.Drives.Add(target) && target is MyDoorBase door && timer == null)
+                b.Direct[door.EntityId] = action == "Open_On" ? DoorAction.Open : action == "Open_Off" ? DoorAction.Close : action == "Open" ? DoorAction.Toggle : DoorAction.Other;
+
+            // A timer is followed again when reached by a shorter path, so the depth limit cuts the longest paths only.
+            if (target is MyTimerBlock next && depth < TimerDepth && action != "Stop" && action != "OnOff_Off"
+                && (!b.Expanded.TryGetValue(next.EntityId, out int expandedAt) || depth < expandedAt))
             {
+                b.Expanded[next.EntityId] = depth;
                 for (int i = 0; i < next.Toolbar.ItemCount; i++)
                 {
                     var inner = next.Toolbar.GetItemAtIndex(i);
@@ -349,6 +358,9 @@ internal static class DoorControls
 
         /// <summary>What it does to the doors it names itself.</summary>
         public Dictionary<long, DoorAction> Direct { get; } = new();
+
+        /// <summary>The timers followed, with the shallowest depth each was followed from.</summary>
+        public Dictionary<long, int> Expanded { get; } = new();
 
         /// <summary>What a press does to a door; a toggle opens a closed door and closes an open one.</summary>
         public DoorAction On(MyDoorBase door)

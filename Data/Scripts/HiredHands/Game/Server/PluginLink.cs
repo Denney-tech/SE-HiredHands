@@ -110,6 +110,13 @@ namespace HiredHands.Game.Server
 
 		/// <summary>Asks the plugin how much air there is to breathe at a point (sitting in <paramref name="seatId"/> if
 		/// not 0); the answer comes back during the call. -1 when the plugin isn't there or didn't answer.</summary>
+		/// <summary>Whether the plugin measures air (Phase 16): an older plugin answers the handshake with the same
+		/// protocol but leaves air requests unanswered, and the answer is synchronous.</summary>
+		public bool AnswersAir()
+		{
+			return RequestAir(VRageMath.Vector3D.Zero, 0) >= 0;
+		}
+
 		public double RequestAir(VRageMath.Vector3D at, long seatId)
 		{
 			if (!m_handshake.Ready)

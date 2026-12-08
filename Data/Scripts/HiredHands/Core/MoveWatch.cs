@@ -50,6 +50,14 @@ namespace HiredHands.Core
 			return now - m_bestAt >= StuckSeconds && !cooling ? MoveDecision.Stuck : MoveDecision.None;
 		}
 
+		/// <summary>A wait that isn't being stuck (at a door for its airlock's cycle, say): progress counts from now,
+		/// with no teleport cooldown.</summary>
+		public void Paused(double now)
+		{
+			m_best = double.MaxValue;
+			m_bestAt = now;
+		}
+
 		public void Teleported(double now)
 		{
 			m_lastTeleport = now;

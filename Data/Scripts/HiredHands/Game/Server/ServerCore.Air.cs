@@ -32,7 +32,8 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>The model a new body wears: the record's, unless it doesn't fit the tier's health band, or it has no
-		/// helmet while the plugin is away (user, 2026-12-07: the tier's sealed suit then). Empty: the tier's own.</summary>
+		/// helmet while no plugin that measures air is here (user, 2026-12-07: the tier's sealed suit then). Empty: the
+		/// tier's own.</summary>
 		private string SpawnModel(CrewRecord r, TierSettings tier)
 		{
 			string model = r.Model;
@@ -42,9 +43,9 @@ namespace HiredHands.Game.Server
 				return string.Empty;
 			}
 
-			if (Breathes(model) && !PluginReady)
+			if (Breathes(model) && (!PluginReady || !m_plugin.AnswersAir()))
 			{
-				Log.Info(r.Name + "'s model " + model + " has no helmet, and without the server plugin nobody could take them to air; they wear their tier's own suit.");
+				Log.Info(r.Name + "'s model " + model + " has no helmet, and without a server plugin that measures air (Phase 16 or later) nobody could take them to air; they wear their tier's own suit.");
 				return string.Empty;
 			}
 
@@ -54,7 +55,8 @@ namespace HiredHands.Game.Server
 		/// <summary>
 		/// Why a body in <paramref name="model"/> can't appear at <paramref name="at"/> (sitting in
 		/// <paramref name="seatId"/> if not 0): no helmet and too little air there (below Survival's AirPercent). Null
-		/// when it can, or when the plugin can't tell. The faction hears it once, until the crew member appears.
+		/// when it can. A plugin that can't tell never gets a helmetless model (<see cref="SpawnModel"/>). The faction
+		/// hears it once, until the crew member appears.
 		/// </summary>
 		private string AirProblem(CrewRecord r, string model, MatrixD at, long seatId, string place)
 		{
