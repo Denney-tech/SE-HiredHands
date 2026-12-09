@@ -87,6 +87,12 @@
         <Line Event="hungry" Text="Stomach's growling. I'll grab a bite." />
         <Line Event="low-oxygen" Text="Oxygen at {0}. I need a refill." />
         <Line Event="low-oxygen" Text="Air's running low in this suit." />
+        <Line Event="short-of-air" Text="Air is down to {0} in here. I need to breathe." />
+        <Line Event="short-of-air" Text="Can't breathe right. Finding some air." />
+        <Line Event="sealing" Text="Shutting the {0} to keep the air in." />
+        <Line Event="sealing" Text="Closing the {0}. We're losing air." />
+        <Line Event="staying-aboard" Text="No helmet for out there. I'll wait at the {0}." />
+        <Line Event="staying-aboard" Text="I'd choke out there. Holding at the {0}." />
         <Line Event="low-hydrogen" Text="Hydrogen at {0}. Jetpack will be dry soon." />
         <Line Event="low-hydrogen" Text="Tank's nearly out of hydrogen." />
         <Line Event="irradiated" Text="Radiation at {0}. I need to get out of this." />

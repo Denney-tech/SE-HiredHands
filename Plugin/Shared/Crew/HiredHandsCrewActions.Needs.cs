@@ -172,12 +172,14 @@ public partial class HiredHandsCrewActions
                 ModLink.SendEvent(a.IdentityId, said, Percent(v.Get(n)));
         }
 
-        if (m_careBlock != null)
-            return; // the tree is seeing to a need
+        // The tree is seeing to a need. Staying aboard for air can last as long as the leader is out in vacuum: what
+        // it carries (a meal, a kit) still goes, without leaving the seat.
+        if (m_careBlock != null && !m_aboard)
+            return;
         bool fighting = Fighting();
         foreach (var n in Urgent(levels))
         {
-            if (SeeToOnTheSpot(a, character, v, n, levels[n], fighting))
+            if ((m_careBlock == null || n != Need.Air) && SeeToOnTheSpot(a, character, v, n, levels[n], fighting, m_careBlock != null))
                 break;
         }
     }
@@ -185,9 +187,9 @@ public partial class HiredHandsCrewActions
     /// <summary>
     /// Goes down the need's steps: free recovery means nothing to do; eating or a kit happens here and now (when no
     /// item's effect is still working: the game's own rule); a walk is left to the tree's Needs branch. True when the
-    /// need is seen to (or will be).
+    /// need is seen to (or will be). <paramref name="inPlace"/>: only what it carries, no walk.
     /// </summary>
-    private bool SeeToOnTheSpot(Assignment a, MyCharacter character, Vitals v, Need need, NeedLevel level, bool fighting)
+    private bool SeeToOnTheSpot(Assignment a, MyCharacter character, Vitals v, Need need, NeedLevel level, bool fighting, bool inPlace = false)
     {
         foreach (var step in SurvivalRules.Steps(need, level, fighting, FreeRecovery(character, need, a)))
         {
@@ -214,7 +216,7 @@ public partial class HiredHandsCrewActions
                 default:
                     // A walk: the tree finds its block (HH_SeeToNeeds); a squad member goes only at critical or falling
                     // back from a fight, and a walk with nowhere to go lately gives way to the next step.
-                    if (!SurvivalRules.GoesAlone(a.InGroup, need, level, fighting) || (m_noCareUntil.TryGetValue((need, step), out var until) && Now < until))
+                    if (inPlace || !SurvivalRules.GoesAlone(a.InGroup, need, level, fighting) || (m_noCareUntil.TryGetValue((need, step), out var until) && Now < until))
                         continue;
                     return true;
             }
@@ -317,11 +319,12 @@ public partial class HiredHandsCrewActions
         double radiationCritical = 0;
         if (character.StatComp.TryGetStat(RadiationStat, out var radiation) && radiation.StatDefinition is MyRadiationStatDefinition rd)
             radiationCritical = rd.CriticalLevel;
+        double airDamage = character.Definition?.PressureLevelForLowDamage ?? 0;
         var levels = new Dictionary<Need, NeedLevel>();
         foreach (var n in SurvivalRules.All)
         {
             levels[n] = SurvivalRules.Applies(n, world, suit)
-                ? SurvivalRules.Level(n, v.Get(n), SurvivalRules.Threshold(n, a.Survival, a.InjuredPercent), radiationCritical)
+                ? SurvivalRules.Level(n, v.Get(n), SurvivalRules.Threshold(n, a.Survival, a.InjuredPercent), n == Need.Air ? airDamage : radiationCritical)
                 : NeedLevel.Ok;
         }
 
@@ -372,6 +375,7 @@ public partial class HiredHandsCrewActions
             HasFood = c.StatComp?.TryGetStat(FoodStat, out _) == true,
             HasRadiation = c.StatComp?.TryGetStat(RadiationStat, out _) == true,
             UnlimitedEnergy = d == null || d.UnlimitedSuitEnergy || c.SuitBattery == null,
+            Breathes = c.OxygenComponent?.NeedsOxygenFromSuit == true,
         };
     }
 
@@ -388,6 +392,7 @@ public partial class HiredHandsCrewActions
             Food = Share(c, FoodStat),
             Radiation = Share(c, RadiationStat),
             Immunity = Share(c, ImmunityStat),
+            Air = suit.Breathes && c.OxygenComponent != null ? c.OxygenComponent.EnvironmentOxygenLevel : Vitals.None,
         };
         return v;
     }
@@ -556,29 +561,36 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.FAILURE;
         var v = ReadVitals(character);
         bool fighting = Fighting();
+        if (m_careBlock != null && m_careNeed != Need.Air && Breathing(character) && v.Air >= 0 && v.Air < AirWanted(a, character))
+            FinishCare(a, false); // the air ran low during other care (resting for food, say): air comes first
+
         if (m_careBlock != null)
         {
-            double threshold = SurvivalRules.Threshold(m_careNeed, a.Survival, a.InjuredPercent);
-            if (fighting && (!SurvivalRules.Retreats(m_careNeed) || m_careStep == CareStep.Rest))
+            if (fighting && (!SurvivalRules.Retreats(m_careNeed) || m_careStep == CareStep.Rest || m_aboard))
             {
-                // Hydrogen and a starving rest wait out a fight; the combat branches take over.
+                // Hydrogen, a starving rest and staying aboard wait out a fight; the combat branches take over.
                 FinishCare(a, false);
                 return MyBehaviorTreeState.FAILURE;
             }
 
-            if (SurvivalRules.Done(m_careNeed, v.Get(m_careNeed), threshold, m_careStep) || !StillUseful(a, m_careBlock, m_careNeed, m_careStep))
+            bool met = CareMet(a, character, v);
+            if (met || !StillUseful(a, m_careBlock, m_careNeed, m_careStep))
             {
-                FinishCare(a, SurvivalRules.Done(m_careNeed, v.Get(m_careNeed), threshold, m_careStep));
+                FinishCare(a, met);
                 return MyBehaviorTreeState.FAILURE;
             }
 
             return MyBehaviorTreeState.SUCCESS;
         }
 
-        if (Now < m_nextCareSearch)
-            return MyBehaviorTreeState.FAILURE;
-        m_nextCareSearch = Now + CareSearchSeconds;
+        if (!fighting && StayAboard(a, character))
+            return MyBehaviorTreeState.SUCCESS;
         var levels = Levels(a, character, v);
+        bool shortOfAir = levels.TryGetValue(Need.Air, out var air) && air != NeedLevel.Ok;
+        double sinceSearch = Now - (m_nextCareSearch - CareSearchSeconds);
+        if (Now < m_nextCareSearch && !(shortOfAir && sinceSearch >= 1))
+            return MyBehaviorTreeState.FAILURE; // short of air, it looks every second
+        m_nextCareSearch = Now + CareSearchSeconds;
         foreach (var need in Urgent(levels))
         {
             var level = levels[need];
@@ -597,13 +609,17 @@ public partial class HiredHandsCrewActions
                 }
 
                 var block = FindCare(a, character, need, step, level);
+                if (block == null && step == CareStep.Air)
+                    SealRoom(a, character); // nowhere with air to go: shut the doors that let this room's air out
                 if (block == null)
                 {
-                    m_noCareUntil[(need, step)] = Now + 30;
+                    m_noCareUntil[(need, step)] = Now + (need == Need.Air ? CareSearchSeconds : 30);
                     continue;
                 }
 
                 m_noCareUntil.Remove((need, step));
+                if (step == CareStep.Air && block is MyCockpit)
+                    CrewRegistry.Reservations.TryReserve(a.IdentityId, SeatKey(block.EntityId), Now);
                 m_careNeed = need;
                 m_careStep = step;
                 m_careBlock = block;
@@ -827,6 +843,8 @@ public partial class HiredHandsCrewActions
                 }
 
                 break;
+            case CareStep.Air:
+                break; // breathing; done once the air is back (CareMet)
             default:
                 int frame = MySession.Static.GameplayFrameCounter;
                 int frames = m_lastCareFrame < 0 ? 1 : MathHelper.Clamp(frame - m_lastCareFrame, 1, 30);
@@ -837,13 +855,21 @@ public partial class HiredHandsCrewActions
                 break;
         }
 
-        if (SurvivalRules.Done(m_careNeed, level, threshold, m_careStep))
+        if (m_careNeed == Need.Air ? CareMet(a, character, ReadVitals(character)) : SurvivalRules.Done(m_careNeed, level, threshold, m_careStep))
         {
             FinishCare(a, true);
             return MyBehaviorTreeState.SUCCESS;
         }
 
         return MyBehaviorTreeState.RUNNING;
+    }
+
+    /// <summary>Whether the need being seen to is met (the walk to air: <see cref="AirDone"/>).</summary>
+    private bool CareMet(Assignment a, MyCharacter character, Vitals v)
+    {
+        if (m_careNeed == Need.Air)
+            return AirDone(a, character, v.Air);
+        return SurvivalRules.Done(m_careNeed, v.Get(m_careNeed), SurvivalRules.Threshold(m_careNeed, a.Survival, a.InjuredPercent), m_careStep);
     }
 
     /// <summary>Sitting in the care seat: the grid recharges the suit and refills its gas (the seat connects it), and a
@@ -865,8 +891,7 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.SUCCESS;
         }
 
-        double level = ReadVitals(character).Get(m_careNeed);
-        if (!SurvivalRules.Done(m_careNeed, level, SurvivalRules.Threshold(m_careNeed, a.Survival, a.InjuredPercent), m_careStep))
+        if (!CareMet(a, character, ReadVitals(character)))
             return MyBehaviorTreeState.RUNNING;
         seat.RemovePilot();
         FinishCare(a, true);
@@ -882,8 +907,11 @@ public partial class HiredHandsCrewActions
             ModLink.SendEvent(a.IdentityId, SurvivalRules.RecoveredEvent, string.Empty);
         if (met)
             m_saidNowhere = false;
+        if (m_careBlock is MyCockpit && m_careNeed == Need.Air)
+            CrewRegistry.Reservations.Release(a.IdentityId, SeatKey(m_careBlock.EntityId));
         m_careBlock = null;
         m_careAlone = false;
+        m_aboard = false;
         m_lastCareFrame = -1;
         if (m_store != null && !met)
             m_store = null;
@@ -898,6 +926,10 @@ public partial class HiredHandsCrewActions
     {
         var from = character.PositionComp.GetPosition();
         var blocks = CareBlocks(a, character, SurvivalRules.CareRange(a.InGroup, level)).ToList();
+        if (step == CareStep.Air)
+            return FindAir(a, character, blocks);
+        if (Breathing(character))
+            blocks = blocks.Where(b => GivesAirAround(a, b)).ToList(); // no helmet: no care where there is no air
         switch (step)
         {
             case CareStep.Rest:
@@ -962,6 +994,8 @@ public partial class HiredHandsCrewActions
                 return true;
             case CareStep.Rest:
                 return block is MyCryoChamber bed && (bed.Pilot == null || bed.Pilot == Bot?.HumanoidEntity);
+            case CareStep.Air:
+                return GivesAir(a, block);
             case CareStep.Shelter:
                 if (m_noShelter.Contains(block.EntityId))
                     return false;

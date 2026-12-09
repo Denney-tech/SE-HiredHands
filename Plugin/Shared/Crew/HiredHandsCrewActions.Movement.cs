@@ -80,6 +80,12 @@ public partial class HiredHandsCrewActions
         if (a == null || character == null || character.IsDead || character.MarkedForClose)
             return;
 
+        if (DoorControls.Holding(a.IdentityId))
+        {
+            m_moveWatch.Paused(now); // waiting at a door for its button's cycle (Phase 16) isn't being stuck
+            return;
+        }
+
         var position = character.PositionComp.GetPosition();
         var sample = new MoveSample { Seated = character.Parent != null };
         var goalGrid = m_goalGrid;
@@ -149,6 +155,12 @@ public partial class HiredHandsCrewActions
             return;
         }
 
+        if (SpotWithoutAir(a, character, spot))
+        {
+            Common.Logger.Info($"Crew {a.CrewId} is {decision}, but it has no helmet and there is no air next to {near}; it stays");
+            return;
+        }
+
         character.Teleport(spot);
         var grid = decision == MoveDecision.Stuck ? goalGrid : MyEntities.GetEntityById(a.GridId) as MyCubeGrid;
         if (character.Physics != null)
@@ -164,13 +176,20 @@ public partial class HiredHandsCrewActions
     /// player's seat change would; false when none is free, and it lands next to the leader's seat instead.</summary>
     private bool BoardLeftBehind(Assignment a, MyCharacter character, MyCockpit leaderSeat)
     {
-        var seat = FreeSeat(leaderSeat.CubeGrid, a.IdentityId, leaderSeat.PositionComp.GetPosition(), false);
+        // Without a helmet, only a seat with air (Phase 16), else the floor beside the leader's seat if it has air.
+        var seat = FreeSeat(leaderSeat.CubeGrid, a.IdentityId, leaderSeat.PositionComp.GetPosition(), false, s => !SeatWithoutAir(a, character, s));
         MatrixD spot;
         if (seat == null)
         {
             if (!StandSpot.TryFind(leaderSeat, out spot))
             {
                 Common.Logger.Warning($"Crew {a.CrewId} is LeftBehind but its leader's ship has no free seat or floor");
+                return true;
+            }
+
+            if (SpotWithoutAir(a, character, spot))
+            {
+                Common.Logger.Info($"Crew {a.CrewId} is LeftBehind, but it has no helmet and there is no air next to {leaderSeat.DisplayNameText}; it stays");
                 return true;
             }
 
@@ -202,6 +221,12 @@ public partial class HiredHandsCrewActions
         if (a.Role != CrewRole.Pilot || !(goalGrid.GetCubeBlock(m_goalMin)?.FatBlock is MyCockpit seat) || !seat.EnableShipControl || seat.Pilot != null
             || (!a.InSquad && seat.EntityId != a.PostId))
             return false;
+        if (SeatWithoutAir(a, character, seat))
+        {
+            Common.Logger.Info($"Crew {a.CrewId} is Stuck on the way to its helm, but it has no helmet and {seat.DisplayNameText} has no air; it stays");
+            return true;
+        }
+
         SeatTeleported(seat, character);
         Bot.Navigation.StopImmediate(true);
         AiTargetBase.UnsetTarget();

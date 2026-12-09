@@ -9,5 +9,9 @@ namespace HiredHands.Core
 		public bool HasFood;
 		public bool HasRadiation;
 		public bool UnlimitedEnergy;
+
+		/// <summary>No helmet: the body breathes the air around it (<see cref="Need.Air"/>), and its suit's oxygen
+		/// tank is never used.</summary>
+		public bool Breathes;
 	}
 }

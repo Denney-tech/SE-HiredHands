@@ -48,6 +48,13 @@ public partial class HiredHandsCrewActions
     /// <summary>The goal cell last reported as out of reach over the deck, so it is reported once.</summary>
     private Vector3I? m_deckToldNoWay;
 
+    /// <summary>When the walk began while the game's navigation still placed the bot where it was (see
+    /// <see cref="NavigationLags"/>); -1 once the walk is planned.</summary>
+    private double m_deckHeldSince = -1;
+
+    /// <summary>The longest a walk waits for the navigation to catch up with the body.</summary>
+    private const double NavigationLagSeconds = 1;
+
     [MyBehaviorTreeAction("HH_GotoUntilArrival", MyBehaviorTreeActionType.INIT)]
     protected void Init_DeckGoto()
     {
@@ -55,19 +62,51 @@ public partial class HiredHandsCrewActions
         m_deckPlannedAt = -1;
         m_deckBest = double.MaxValue;
         m_deckBestAt = Now;
-        Init_GotoUntilArrival();
+        m_deckHeldSince = -1;
+        if (NavigationLags())
+            m_deckHeldSince = Now;
+        else
+            Init_GotoUntilArrival();
+    }
+
+    /// <summary>
+    /// Whether the game's navigation still has the bot more than 1 m from its body. It copies the body's place only in
+    /// its own update, so in the tick a crew member gets out of a seat it still stands in the seat. A walk planned then
+    /// starts from inside the block, which the route planner can't walk from, so it flies the whole way on the jetpack
+    /// (MyBotRoutePlanner.PlanGoto), slowly and bumping along the floor.
+    /// </summary>
+    private bool NavigationLags()
+    {
+        var character = Bot?.HumanoidEntity;
+        return character != null
+            && Vector3D.DistanceSquared(Bot.Navigation.PositionAndOrientation.Translation, character.PositionComp.GetPosition()) > 1;
     }
 
     /// <summary>The game's GotoUntilArrival, or on a vehicle's deck near a planet a walk over its floor cells.</summary>
     [MyBehaviorTreeAction("HH_GotoUntilArrival")]
     protected MyBehaviorTreeState DeckGoto([BTParam] float arrivalRadius)
     {
+        if (m_deckHeldSince >= 0)
+        {
+            if (NavigationLags() && Now - m_deckHeldSince < NavigationLagSeconds)
+                return MyBehaviorTreeState.RUNNING;
+            m_deckHeldSince = -1;
+            Init_GotoUntilArrival();
+        }
+
         var character = Bot?.HumanoidEntity;
         if (character == null || !AiTargetBase.HasTarget())
             return GotoUntilArrival(arrivalRadius);
         UpdateGridRelativeNavTarget();
         var feet = character.PositionComp.GetPosition();
         var target = AiTargetBase.GetTargetPosition(feet);
+        if (GoalWithoutAir(target))
+        {
+            // No helmet, and no air there (Phase 16): the walk fails before it starts, so the tree tries something else.
+            Bot.Navigation.StopImmediate(true);
+            return MyBehaviorTreeState.FAILURE;
+        }
+
         Vector3D down;
         var deck = DeckUnder(feet, target, out down);
         if (deck == null)
@@ -97,8 +136,17 @@ public partial class HiredHandsCrewActions
 
         if (m_deckPlannedAt < 0 || Now - m_deckPlannedAt > DeckReplanSeconds)
         {
-            if (!PlanDeckWalk(deck, feet, target, down, arrivalRadius))
+            if (!PlanDeckWalk(deck, feet, target, down, arrivalRadius, true))
             {
+                // A way over the deck that only airless cells block (Phase 16): no walk, not the game's unchecked one.
+                if (RouteNeedsAir() && PlanDeckWalk(deck, feet, target, down, arrivalRadius, false))
+                {
+                    m_deckPath.Clear();
+                    Common.Logger.Info($"Crew {Assignment?.CrewId} has no helmet, and the only way over {deck.DisplayName}'s deck has no air");
+                    Bot.Navigation.StopImmediate(true);
+                    return MyBehaviorTreeState.FAILURE;
+                }
+
                 // No way over the cells, but within reach of a seat (as after a stuck teleport): sitting decides.
                 if (left <= SeatReachMeters && deck.GetCubeBlock(deck.WorldToGridInteger(target))?.FatBlock is MyCockpit)
                     return DeckArrived();
@@ -174,7 +222,7 @@ public partial class HiredHandsCrewActions
     }
 
     /// <summary>Finds the cells to walk from where the bot stands to beside its goal; false when there is no way.</summary>
-    private bool PlanDeckWalk(MyCubeGrid deck, Vector3D feet, Vector3D target, Vector3D down, float arrivalRadius)
+    private bool PlanDeckWalk(MyCubeGrid deck, Vector3D feet, Vector3D target, Vector3D down, float arrivalRadius, bool checkAir)
     {
         m_deckPlannedAt = Now;
         m_deckStep = 0;
@@ -183,18 +231,42 @@ public partial class HiredHandsCrewActions
         var start = Cell(deck.WorldToGridInteger(feet - (down * (deck.GridSize * 0.3))));
         double near = Math.Max(arrivalRadius, deck.GridSize * 1.05);
         var goal = Level(target, down);
-        Func<DeckCell, bool> walkable = c => StandSpot.IsStandable(deck, Grid(c), downStep, height);
         Func<DeckCell, bool> isGoal = c => Vector3D.Distance(Level(deck.GridIntegerToWorld(Grid(c)), down), goal) <= near;
+        Func<DeckCell, bool> standable = c => StandSpot.IsStandable(deck, Grid(c), downStep, height);
+
+        // Without a helmet, only over cells with air. Where it stands now is let through, and the goal's cells when
+        // the goal is a pressurized seat, which gives its own air to whoever sits in it.
+        double wanted = checkAir && RouteNeedsAir() ? AirWanted(Assignment, Bot.HumanoidEntity) : 0;
+        bool seatGoal = deck.GetCubeBlock(deck.WorldToGridInteger(target))?.FatBlock is MyCockpit seat && seat.BlockDefinition.IsPressurized;
+        Func<DeckCell, bool> walkable = wanted <= 0
+            ? standable
+            : c => standable(c) && (c.Equals(start) || (seatGoal && isGoal(c)) || CellAir(deck, Grid(c)) >= wanted);
         if (DeckPath.Find(start, Cell(downStep), walkable, isGoal, m_deckPath))
             return true;
         var t = deck.WorldToGridInteger(target);
-        if (m_deckToldNoWay != t)
+        if (m_deckToldNoWay != t && !(checkAir && RouteNeedsAir()))
         {
             m_deckToldNoWay = t;
             Common.Logger.Info($"Crew {Assignment?.CrewId}: no way over {deck.DisplayName}'s deck from cell {Grid(start)} (standable {walkable(start)}, down {downStep}) to within {near:0.0} m of cell {t}");
         }
 
         return false;
+    }
+
+    /// <summary>Whether this walk keeps to air: a crew member without a helmet, except on its walk to air.</summary>
+    private bool RouteNeedsAir()
+    {
+        return Assignment != null && Breathing(Bot?.HumanoidEntity) && !(m_careBlock != null && m_careNeed == Need.Air);
+    }
+
+    /// <summary>The air in a deck cell: its room's, else the planet's.</summary>
+    private static double CellAir(MyCubeGrid deck, Vector3I cell)
+    {
+        var at = deck.GridIntegerToWorld(cell);
+        var room = deck.GridSystems?.GasSystem?.GetSafeOxygenBlock(at)?.Room;
+        if (room == null)
+            return MyOxygenProviderSystem.GetOxygenInPoint(at);
+        return room.IsAirtight ? room.OxygenLevel(deck.GridSize) : room.EnvironmentOxygen;
     }
 
     /// <summary>Where to step now: the next cell of the walk (on its floor), then the goal itself.</summary>

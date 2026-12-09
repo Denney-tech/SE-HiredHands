@@ -35,5 +35,12 @@ namespace HiredHands.Core
 		/// <summary>Mod to plugin: the leader's answer to a broker's proposed deal (<see cref="PluginMessage.Ordered"/>:
 		/// yes).</summary>
 		DealAnswer,
+
+		/// <summary>Mod to plugin: how much air is there to breathe at a point (before a helmetless crew member spawns
+		/// there, or is posted)? Answered at once.</summary>
+		AirRequest,
+
+		/// <summary>Plugin to mod: the answer to an AirRequest (<see cref="PluginMessage.Air"/>).</summary>
+		Air,
 	}
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HiredHands.Core;
@@ -156,12 +157,15 @@ public partial class HiredHandsCrewActions
         return false;
     }
 
-    /// <summary>Gets out of a seat when the leader isn't seated, or sits on another ship. Always succeeds.</summary>
+    /// <summary>Gets out of a seat when the leader isn't seated, or sits on another ship; not a seat a crew member
+    /// without a helmet breathes from (Phase 16), then it stays aboard. Always succeeds.</summary>
     [MyBehaviorTreeAction("HH_LeaveSeatWithLeader", ReturnsRunning = false)]
     protected MyBehaviorTreeState LeaveSeatWithLeader()
     {
         var a = Assignment;
-        if (a != null && a.InGroup && Bot?.HumanoidEntity?.Parent is MyCockpit seat)
+        var character = Bot?.HumanoidEntity;
+        if (a != null && a.InGroup && character?.Parent is MyCockpit seat && !(m_careNeed == Need.Air && seat == m_careBlock)
+            && !BreathesFromSeat(a, character, seat))
         {
             var leaderSeat = LeaderSeat(a);
             if (leaderSeat == null || !MyCubeGridGroups.Static.Mechanical.HasSameGroup(leaderSeat.CubeGrid, seat.CubeGrid))
@@ -191,8 +195,9 @@ public partial class HiredHandsCrewActions
         if (character == null || leaderSeat == null)
             return MyBehaviorTreeState.FAILURE;
         var from = character.PositionComp.GetPosition();
-        var seat = (a.Role == CrewRole.Pilot ? FreeSeat(leaderSeat.CubeGrid, a.IdentityId, from, true) : null)
-            ?? FreeSeat(leaderSeat.CubeGrid, a.IdentityId, from, false);
+        Func<MyCockpit, bool> breathable = s => !SeatWithoutAir(a, character, s); // without a helmet, only seats with air
+        var seat = (a.Role == CrewRole.Pilot ? FreeSeat(leaderSeat.CubeGrid, a.IdentityId, from, true, breathable) : null)
+            ?? FreeSeat(leaderSeat.CubeGrid, a.IdentityId, from, false, breathable);
         if (seat == null)
             return MyBehaviorTreeState.FAILURE;
         CrewRegistry.Reservations.TryReserve(a.IdentityId, SeatKey(seat.EntityId), Now);
@@ -333,15 +338,15 @@ public partial class HiredHandsCrewActions
     }
 
     /// <summary>The nearest free seat on the grid's group that nobody else walks to: a control seat (a pilot taking the
-    /// helm, Phase 8) or one that isn't.</summary>
-    private static MyCockpit FreeSeat(MyCubeGrid grid, long identityId, Vector3D from, bool helm)
+    /// helm, Phase 8) or one that isn't; with <paramref name="ok"/>, only seats it accepts (air, Phase 16).</summary>
+    private static MyCockpit FreeSeat(MyCubeGrid grid, long identityId, Vector3D from, bool helm, Func<MyCockpit, bool> ok = null)
     {
         MyCockpit best = null;
         double bestDistance = double.MaxValue;
         foreach (var seat in Seats(grid))
         {
             if (seat.EnableShipControl != helm || seat.Pilot != null || !seat.IsFunctional || !seat.HasPlayerAccess(identityId)
-                || CrewRegistry.Reservations.IsHeldByOther(identityId, SeatKey(seat.EntityId), Now))
+                || CrewRegistry.Reservations.IsHeldByOther(identityId, SeatKey(seat.EntityId), Now) || (ok != null && !ok(seat)))
                 continue;
             double d = Vector3D.DistanceSquared(seat.PositionComp.GetPosition(), from);
             if (d < bestDistance)

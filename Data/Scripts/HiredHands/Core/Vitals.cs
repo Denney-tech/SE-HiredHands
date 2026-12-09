@@ -21,6 +21,10 @@ namespace HiredHands.Core
 		public double Radiation = None;
 		public double Immunity = None;
 
+		/// <summary>The air a helmetless body breathes (<see cref="Need.Air"/>), read live; never encoded, since it
+		/// belongs to the place, not the body.</summary>
+		public double Air = None;
+
 		/// <summary>Whether nothing is known (a new hire: its body keeps the definition's starting levels).</summary>
 		public bool IsEmpty
 		{
@@ -56,6 +60,7 @@ namespace HiredHands.Core
 				case Need.Oxygen: return Oxygen;
 				case Need.Hydrogen: return Hydrogen;
 				case Need.Food: return Food;
+				case Need.Air: return Air;
 				default: return Radiation;
 			}
 		}
@@ -69,6 +74,7 @@ namespace HiredHands.Core
 				case Need.Oxygen: Oxygen = value; break;
 				case Need.Hydrogen: Hydrogen = value; break;
 				case Need.Food: Food = value; break;
+				case Need.Air: Air = value; break;
 				default: Radiation = value; break;
 			}
 		}

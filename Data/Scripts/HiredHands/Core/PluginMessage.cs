@@ -27,5 +27,17 @@ namespace HiredHands.Core
 		/// <summary>DealAnswer: the number of the proposal answered (<see cref="Brokerage.ProposalDetail"/>; 0: whatever
 		/// is pending).</summary>
 		public long Proposal;
+
+		/// <summary>AirRequest and Air: the request's number; AirRequest: the point and the seat a body would sit in
+		/// there (0: none).</summary>
+		public long Request;
+
+		public double X;
+		public double Y;
+		public double Z;
+		public long SeatId;
+
+		/// <summary>Air: the share of breathable air there (0 to 1).</summary>
+		public double Air;
 	}
 }

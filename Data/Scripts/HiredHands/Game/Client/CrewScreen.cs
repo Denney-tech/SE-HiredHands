@@ -23,6 +23,7 @@ namespace HiredHands.Game.Client
 			: base("HiredHandsCrew", PanelCenter, PanelSize, Vector4.One, null, false)
 		{
 			Model = new CrewScreenModel(new Rect(PanelCenter.X - (PanelSize.X / 2f), PanelCenter.Y - (PanelSize.Y / 2f), PanelSize.X, PanelSize.Y), models, ModelCatalog.Healths(models));
+			Model.Helmetless = ModelCatalog.Helmetless(models);
 			CloseOnEscape = true;
 			CloseButtonEnabled = false;
 			EnabledBackgroundFade = true;

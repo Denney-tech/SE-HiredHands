@@ -35,6 +35,8 @@ namespace HiredHands.Core
 		private const string VitalsRequestTag = "vitals-request";
 		private const string VitalsTag = "vitals";
 		private const string DealAnswerTag = "deal-answer";
+		private const string AirRequestTag = "air-request";
+		private const string AirTag = "air";
 
 		public static string Hello()
 		{
@@ -71,7 +73,8 @@ namespace HiredHands.Core
 				.Add(a.ForageMultiplier)
 				.Add(a.Authority).Add(a.Wants).Add(a.Sells).Add(a.HagglePercent).Add(a.ContractBonusPercent).Add(a.StationsCompared)
 				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute)
-				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade).Add(a.Settled);
+				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade).Add(a.Settled)
+				.Add(a.Survival.AirPercent);
 			return sb.ToString();
 		}
 
@@ -120,6 +123,23 @@ namespace HiredHands.Core
 		{
 			var sb = new StringBuilder();
 			TextCodec.Line(sb).Add(DealAnswerTag).Add(identityId).Add(yes).Add(proposal);
+			return sb.ToString();
+		}
+
+		/// <summary>The mod asks how much air there is to breathe at a point, sitting in <paramref name="seatId"/> if not
+		/// 0 (the answer comes back during the call).</summary>
+		public static string AirRequest(long request, double x, double y, double z, long seatId)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(AirRequestTag).Add(request).Add(x).Add(y).Add(z).Add(seatId);
+			return sb.ToString();
+		}
+
+		/// <summary>The plugin's answer to <see cref="AirRequest"/>: a share, 0 to 1.</summary>
+		public static string AirReport(long request, double air)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(AirTag).Add(request).Add(air);
 			return sb.ToString();
 		}
 
@@ -227,6 +247,12 @@ namespace HiredHands.Core
 						Upgrade = TextCodec.Field(row, 64),
 						Settled = TextCodec.ReadLong(row, 65),
 					};
+					if (row.Length > 66)
+					{
+						a.Survival.AirPercent = TextCodec.ReadInt(row, 66);
+						a.Survival.Validate(null);
+					}
+
 					if (a.IdentityId == 0)
 						return result;
 					result.Kind = PluginMessageKind.Assign;
@@ -271,6 +297,19 @@ namespace HiredHands.Core
 					result.Kind = PluginMessageKind.DealAnswer;
 					result.Ordered = TextCodec.ReadBool(row, 2);
 					result.Proposal = TextCodec.ReadLong(row, 3);
+					break;
+				case AirRequestTag:
+					result.Kind = PluginMessageKind.AirRequest;
+					result.Request = TextCodec.ReadLong(row, 1);
+					result.X = TextCodec.ReadDouble(row, 2);
+					result.Y = TextCodec.ReadDouble(row, 3);
+					result.Z = TextCodec.ReadDouble(row, 4);
+					result.SeatId = TextCodec.ReadLong(row, 5);
+					break;
+				case AirTag:
+					result.Kind = PluginMessageKind.Air;
+					result.Request = TextCodec.ReadLong(row, 1);
+					result.Air = Math.Max(0, Math.Min(1, TextCodec.ReadDouble(row, 2)));
 					break;
 				case EventTag:
 					result.Kind = PluginMessageKind.Event;

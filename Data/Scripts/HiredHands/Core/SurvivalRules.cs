@@ -13,6 +13,23 @@ namespace HiredHands.Core
 		/// CriticalLevel), when the stat doesn't say.</summary>
 		public const double RadiationDamageLevel = 0.745;
 
+		/// <summary>The air at or below which the game hurts a body breathing it (the character definition's
+		/// PressureLevelForLowDamage, 0.5 on every vanilla suit), when the definition doesn't say.</summary>
+		public const double AirDamageLevel = 0.5;
+
+		/// <summary>How far above its damage level a body without a helmet wants its air.</summary>
+		public const double AirMargin = 0.05;
+
+		/// <summary>Said once when the air around a helmetless crew member turns low (detail: the level).</summary>
+		public const string ShortOfAirEvent = "short-of-air";
+
+		/// <summary>Said when a helmetless crew member short of air shuts a door to seal its room (detail: the door).</summary>
+		public const string SealingEvent = "sealing";
+
+		/// <summary>Said when a helmetless squad member stays aboard because the ground outside has no air (detail:
+		/// where it waits).</summary>
+		public const string StayingAboardEvent = "staying-aboard";
+
 		/// <summary>Energy and gas at a block are topped up to this; a medical room heals to <see cref="CareRules.HealedAt"/>.</summary>
 		public const double FullAt = 0.99;
 
@@ -43,7 +60,8 @@ namespace HiredHands.Core
 		/// a faction grid).</summary>
 		public const double ShelterRangeMeters = 1000;
 
-		public static readonly Need[] All = { Need.Health, Need.Energy, Need.Oxygen, Need.Hydrogen, Need.Food, Need.Radiation };
+		/// <summary>Every need, most urgent first where two are equally bad: air first (no air kills in about 24 s).</summary>
+		public static readonly Need[] All = { Need.Air, Need.Health, Need.Energy, Need.Oxygen, Need.Hydrogen, Need.Food, Need.Radiation };
 
 		/// <summary>
 		/// Whether a need, low in a fight, makes a crew member fight defensively and fall back to recover (user,
@@ -68,10 +86,11 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>Whether a crew member walks off to see to a need: posted crew always; a squad or escort member at
-		/// critical (user, 2026-11-28), or in a fight for a need that <see cref="Retreats"/> (falling back).</summary>
+		/// critical (user, 2026-11-28), or in a fight for a need that <see cref="Retreats"/> (falling back). Air can't
+		/// wait for critical: there the body is already being hurt.</summary>
 		public static bool GoesAlone(bool inGroup, Need need, NeedLevel level, bool fighting)
 		{
-			return !inGroup || level == NeedLevel.Critical || (fighting && Retreats(need));
+			return !inGroup || need == Need.Air || level == NeedLevel.Critical || (fighting && Retreats(need));
 		}
 
 		/// <summary>How far a crew member goes for care: a squad or escort member at critical up to
@@ -89,7 +108,8 @@ namespace HiredHands.Core
 			{
 				case Need.Health: return true;
 				case Need.Energy: return !suit.UnlimitedEnergy;
-				case Need.Oxygen: return world.Oxygen && suit.UsesOxygen;
+				case Need.Oxygen: return world.Oxygen && suit.UsesOxygen && !suit.Breathes;
+				case Need.Air: return world.Oxygen && suit.Breathes;
 				case Need.Hydrogen: return world.Jetpack && suit.HydrogenJetpack;
 				case Need.Food: return world.FoodRate > 0 && suit.HasFood;
 				default: return world.Radiation && suit.HasRadiation;
@@ -98,6 +118,14 @@ namespace HiredHands.Core
 
 		/// <summary>The threshold of a need as a share: Settings' Survival thresholds, and for health the injured
 		/// threshold.</summary>
+		/// <summary>The air a body without a helmet wants: <paramref name="threshold"/> (Survival's AirPercent), and
+		/// <see cref="AirMargin"/> above <paramref name="damage"/>, its definition's PressureLevelForLowDamage (0.5 on the
+		/// game's suits; a mod's may be higher). A damage level outside 0..1 means unknown: the threshold alone.</summary>
+		public static double AirWanted(double threshold, double damage)
+		{
+			return damage > 0 && damage < 1 ? System.Math.Max(threshold, System.Math.Min(1, damage + AirMargin)) : threshold;
+		}
+
 		public static double Threshold(Need need, SurvivalSettings s, int injuredPercent)
 		{
 			if (s == null)
@@ -109,20 +137,28 @@ namespace HiredHands.Core
 				case Need.Oxygen: return s.OxygenPercent / 100.0;
 				case Need.Hydrogen: return s.HydrogenPercent / 100.0;
 				case Need.Food: return s.FoodPercent / 100.0;
+				case Need.Air: return s.AirPercent / 100.0;
 				default: return s.RadiationPercent / 100.0;
 			}
 		}
 
 		/// <summary>How badly a need wants seeing to at <paramref name="value"/> (a share; below 0: the body has no
-		/// such stat, so never).</summary>
-		public static NeedLevel Level(Need need, double value, double threshold, double radiationCritical)
+		/// such stat, so never). <paramref name="damageLevel"/> is where the game starts to hurt, for radiation (the
+		/// stat's critical level) and air (the definition's PressureLevelForLowDamage); 0 uses the game's defaults.</summary>
+		public static NeedLevel Level(Need need, double value, double threshold, double damageLevel)
 		{
 			if (value < 0)
 				return NeedLevel.Ok;
 			if (need == Need.Radiation)
 			{
-				double critical = radiationCritical > threshold ? radiationCritical : RadiationDamageLevel;
+				double critical = damageLevel > threshold ? damageLevel : RadiationDamageLevel;
 				return value >= critical ? NeedLevel.Critical : value > threshold ? NeedLevel.Low : NeedLevel.Ok;
+			}
+
+			if (need == Need.Air)
+			{
+				double critical = damageLevel > 0 && damageLevel < 1 ? damageLevel : AirDamageLevel;
+				return value <= critical ? NeedLevel.Critical : value < threshold ? NeedLevel.Low : NeedLevel.Ok;
 			}
 
 			return value < threshold / 2 ? NeedLevel.Critical : value < threshold ? NeedLevel.Low : NeedLevel.Ok;
@@ -209,6 +245,11 @@ namespace HiredHands.Core
 					}
 
 					break;
+				case Need.Air:
+					// Nothing carried helps a body without a helmet (bottles fill the suit's tank, which it never
+					// uses): it goes where there is air, in a fight too.
+					steps.Add(CareStep.Air);
+					break;
 				case Need.Food:
 					steps.Add(CareStep.Eat);
 					if (walk)
@@ -231,10 +272,14 @@ namespace HiredHands.Core
 			return steps;
 		}
 
-		/// <summary>The most urgent need, or null: critical before low, then in <see cref="All"/>'s order (health,
-		/// energy, oxygen, hydrogen, food, radiation). <paramref name="levels"/> holds each need's level.</summary>
+		/// <summary>The most urgent need, or null: air first whenever it is low (a body without a helmet dies within
+		/// seconds without it, Phase 16), then critical before low, in <see cref="All"/>'s order (health, energy,
+		/// oxygen, hydrogen, food, radiation). <paramref name="levels"/> holds each need's level.</summary>
 		public static Need? Worst(IDictionary<Need, NeedLevel> levels)
 		{
+			NeedLevel air;
+			if (levels.TryGetValue(Need.Air, out air) && air != NeedLevel.Ok)
+				return Need.Air;
 			Need? low = null;
 			foreach (var n in All)
 			{
@@ -261,6 +306,7 @@ namespace HiredHands.Core
 				case Need.Hydrogen: return "low-hydrogen";
 				case Need.Food: return HungryEvent;
 				case Need.Radiation: return "irradiated";
+				case Need.Air: return ShortOfAirEvent;
 				default: return string.Empty;
 			}
 		}

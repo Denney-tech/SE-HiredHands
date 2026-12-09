@@ -884,8 +884,8 @@ silently does nothing. So every assignment is recorded instead.
           comments (Steam rate-limited the read), and making it a required item when publishing. Mod emotes can't go on the toolbar (`MyToolbarItemEmote` needs a
           Steam inventory item).
 
-16. **Phase 16: helmetless crew** (user, 2026-12-07; next, once PR #1 is merged, without waiting for the in-game test
-    pass). Models whose definition sets `NeedsOxygen` (breathe the air around them; no helmet to close, e.g.
+16. **Phase 16: helmetless crew** (user, 2026-12-07; done 2026-12-08, DESIGN.md "Helmetless crew"; the
+    changing-models item below stays for later). Models whose definition sets `NeedsOxygen` (breathe the air around them; no helmet to close, e.g.
     `Astronaut_Nosuit`) become allowed, with life support handled. Today `Rules.AirProblem` refuses them; models
     with a sealed suit, the B1 droid among them, already work.
     - **Spawning:** such a crew member spawns only where the air is breathable (a planet's atmosphere or a
@@ -900,6 +900,16 @@ silently does nothing. So every assignment is recorded instead.
       pressurized seat, and the crew screen warns before you take them.
     - **Later, researched first** (user): crew changing models to put on or take off a helmet (a suited and a
       suitless model of the same person) as the place needs; the medical room's model change is the game's way.
+    - **Research done 2026-12-07** (`.claude/docs/helmetless-research.md`). User decisions the same day:
+      - **Airlocks, all crew:** any crew member whose route crosses a button- or timer-driven airlock door uses the
+        button on its side and waits for the cycle, instead of the game's direct door opening (a patch on the bots'
+        route door opening). Helmeted crew must not vent the rooms helmetless crew live in.
+      - **Without the plugin:** a helmetless model spawns in its tier's sealed suit (logged, as for a model that
+        doesn't fit its tier) and keeps the chosen model on the record.
+      - **Vacuum posts and work:** a post without air is accepted with a warning and spawning waits for air; jobs in
+        vacuum (outside welds, airless field jobs, patients outside) are skipped.
+      - **Threshold:** air below 60% is low (radio line, go to air); critical at the game's 50%, where damage
+        starts. A Settings value like the other needs.
 
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each
 starts):

@@ -14,6 +14,7 @@ namespace HiredHands.Harness
             Applies();
             Levels();
             Steps();
+            Air();
             Meals();
             Kit();
             Duties();
@@ -29,7 +30,7 @@ namespace HiredHands.Harness
         {
             Check.Section("survival: which needs exist");
             var world = new SurvivalWorld();
-            Check.That(SurvivalRules.All.All(n => SurvivalRules.Applies(n, world, Player())), "a player suit in a survival world has all six");
+            Check.That(SurvivalRules.All.All(n => n == Need.Air || SurvivalRules.Applies(n, world, Player())), "a player suit in a survival world has all six");
             var droid = new SuitTraits { HasFood = false, HasRadiation = false, UnlimitedEnergy = false };
             Check.That(!SurvivalRules.Applies(Need.Oxygen, world, droid) && !SurvivalRules.Applies(Need.Hydrogen, world, droid) && !SurvivalRules.Applies(Need.Food, world, droid),
                 "a droid without oxygen use, jetpack or food never needs them");
@@ -114,6 +115,50 @@ namespace HiredHands.Harness
             Check.That(SurvivalRules.GoesAlone(true, Need.Health, NeedLevel.Low, true) && !SurvivalRules.GoesAlone(true, Need.Hydrogen, NeedLevel.Low, true), "or falling back from a fight (not for hydrogen)");
             Check.That(SurvivalRules.CareRange(true, NeedLevel.Critical) == SurvivalRules.ShelterRangeMeters && SurvivalRules.CareRange(true, NeedLevel.Low) == SurvivalRules.BlockRangeMeters
                 && SurvivalRules.CareRange(false, NeedLevel.Critical) == SurvivalRules.BlockRangeMeters, "falling back stays near (150 m); a squad member at critical goes up to 1 km");
+        }
+
+        /// <summary>Phase 16 (user decisions 2026-12-07): crew without a helmet breathe the air around them.</summary>
+        private static void Air()
+        {
+            Check.Section("survival: helmetless crew and air");
+            var world = new SurvivalWorld();
+            var open = new SuitTraits { UsesOxygen = true, HydrogenJetpack = true, HasFood = true, HasRadiation = true, Breathes = true };
+            Check.That(SurvivalRules.Applies(Need.Air, world, open) && !SurvivalRules.Applies(Need.Oxygen, world, open), "no helmet: air, not the suit's tank");
+            Check.That(!SurvivalRules.Applies(Need.Air, world, Player()), "a sealed suit never needs air");
+            Check.That(!SurvivalRules.Applies(Need.Air, new SurvivalWorld { Oxygen = false }, open), "oxygen off: no air need either");
+            Check.That(!SurvivalRules.Applies(Provisions.For(KitItem.OxygenBottle), world, open), "so no O2 bottle in its kit");
+            var d = Settings.Defaults();
+            Check.Equal(60, d.Survival.AirPercent, "air wanted: 60% (user)");
+            double t = SurvivalRules.Threshold(Need.Air, d.Survival, 50);
+            Check.Equal(NeedLevel.Ok, SurvivalRules.Level(Need.Air, 1, t, 0), "a planet's air or a full room is fine");
+            Check.Equal(NeedLevel.Low, SurvivalRules.Level(Need.Air, 0.55, t, 0), "below 60%, low");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Air, 0.5, t, 0), "at the game's 50%, where it hurts, critical");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Air, 0, t, 0), "vacuum, critical");
+            Check.Equal(NeedLevel.Critical, SurvivalRules.Level(Need.Air, 0.65, t, 0.7), "a definition that hurts sooner is critical sooner");
+            Check.That(SurvivalRules.Steps(Need.Air, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Air }) && SurvivalRules.Steps(Need.Air, NeedLevel.Critical, true, false).SequenceEqual(new[] { CareStep.Air }),
+                "nothing carried helps: it goes to air, in a fight too");
+            Check.That(SurvivalRules.GoesAlone(true, Need.Air, NeedLevel.Low, false), "a squad member short of air goes before it is hurt");
+            Check.That(SurvivalRules.Retreats(Need.Air) && SurvivalRules.LowEvent(Need.Air) == "short-of-air", "it falls back from a fight and says so");
+            Check.Equal((Need?)Need.Air, SurvivalRules.Worst(new Dictionary<Need, NeedLevel> { { Need.Health, NeedLevel.Critical }, { Need.Air, NeedLevel.Critical } }), "air comes before everything");
+            Check.Equal((Need?)Need.Air, SurvivalRules.Worst(new Dictionary<Need, NeedLevel> { { Need.Food, NeedLevel.Critical }, { Need.Air, NeedLevel.Low } }), "low air comes before critical food");
+            Check.That(SurvivalRules.AirWanted(t, 0.5) == 0.6 && System.Math.Abs(SurvivalRules.AirWanted(t, 0.7) - 0.75) < 1e-9 && System.Math.Abs(SurvivalRules.AirWanted(0.4, 0.5) - 0.55) < 1e-9,
+                "the air wanted is the threshold, and 5 points above the model's damage level");
+            Check.That(SurvivalRules.AirWanted(t, 0) == 0.6 && SurvivalRules.AirWanted(t, 1) == 0.6, "an unknown damage level: the threshold alone");
+            Check.That(SurvivalRules.Done(Need.Air, 0.6, t, CareStep.Air) && !SurvivalRules.Done(Need.Air, 0.59, t, CareStep.Air), "done once the air is back to 60%");
+            var v = new Vitals { Health = 1, Air = 0.2 };
+            Check.That(v.Get(Need.Air) == 0.2 && v.Encode() == "1,,,,,," && Vitals.Decode(v.Encode()).Air == Vitals.None, "air is read live, never kept on the record");
+
+            var a = CrewAssignment.From(new CrewRecord { Id = "n", Name = "Nia", IdentityId = 6, State = CrewState.Deployed, GridId = 7, PostId = 8 }, Settings.Defaults(), Routine.Duty);
+            a.Survival.AirPercent = 70;
+            var m = PluginProtocol.Parse(PluginProtocol.Assign(a));
+            Check.Equal(70, m.Assignment.Survival.AirPercent, "the assignment carries the air threshold");
+            var fields = PluginProtocol.Assign(a).TrimEnd('\n', '\r').Split('\t');
+            Check.Equal(60, PluginProtocol.Parse(string.Join("\t", fields.Take(66)) + "\n").Assignment.Survival.AirPercent, "an older mod's gets the default");
+            var ask = PluginProtocol.Parse(PluginProtocol.AirRequest(3, 1.5, -2, 1e6, 99));
+            Check.That(ask.Kind == PluginMessageKind.AirRequest && ask.Request == 3 && ask.X == 1.5 && ask.Y == -2 && ask.Z == 1e6 && ask.SeatId == 99, "the mod asks for the air at a point");
+            var air = PluginProtocol.Parse(PluginProtocol.AirReport(3, 0.42));
+            Check.That(air.Kind == PluginMessageKind.Air && air.Request == 3 && air.Air == 0.42, "and the plugin answers");
+            Check.That(PluginProtocol.Parse(PluginProtocol.AirReport(3, 7)).Air == 1, "a share, at most full");
         }
 
         private static ItemEffect Item(string id, double food, double health)

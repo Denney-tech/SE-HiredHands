@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using HiredHands.Core;
 using Sandbox.Definitions;
 using Sandbox.Game.EntityComponents;
+using Sandbox.ModAPI;
 using VRage.Game;
 using VRage.Game.ObjectBuilders.ComponentSystem;
 
@@ -34,6 +35,21 @@ namespace HiredHands.Game
 			}
 
 			return map;
+		}
+
+		/// <summary>The models without a helmet, in a world with oxygen (none without: no one needs air there).</summary>
+		public static HashSet<string> Helmetless(IEnumerable<string> models)
+		{
+			var set = new HashSet<string>();
+			if (!MyAPIGateway.Session.SessionSettings.EnableOxygen)
+				return set;
+			foreach (var m in models)
+			{
+				if (NeedsOxygen(m))
+					set.Add(m);
+			}
+
+			return set;
 		}
 
 		public static int MaxHealth(string model)
@@ -81,6 +97,14 @@ namespace HiredHands.Game
 			needs = builder != null && builder.NeedsOxygen;
 			s_air[model] = needs;
 			return needs;
+		}
+
+		/// <summary>The air at or below which the game hurts a body of this model (its PressureLevelForLowDamage); 0 when
+		/// the model is unknown.</summary>
+		public static double AirDamage(string model)
+		{
+			var c = Find(model);
+			return c != null ? c.PressureLevelForLowDamage : 0;
 		}
 
 		/// <summary>The gender radio lines use for a model (see <see cref="Looks.GenderOf"/>).</summary>

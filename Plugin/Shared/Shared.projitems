@@ -19,6 +19,7 @@
     <!-- The mod's pure Core sources: the plugin protocol and the records it carries -->
     <Compile Include="$(MSBuildThisFileDirectory)..\..\Data\Scripts\HiredHands\Core\**\*.cs" Link="ModCore\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\BotRemovalPatches.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\DoorPatches.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\PatchHelpers.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ReputationPatches.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\WelderPatches.cs" />

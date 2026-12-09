@@ -16,6 +16,10 @@ namespace HiredHands.Game.Server
 		private readonly HashSet<long> m_weldOrders = new HashSet<long>();
 		private readonly HashSet<long> m_crewIdentities = new HashSet<long>();
 		private readonly Dictionary<long, string> m_vitals = new Dictionary<long, string>();
+
+		private long m_airRequest;
+		private long m_airAnswered;
+		private double m_air;
 		private bool m_registered;
 
 		public PluginHandshake Handshake
@@ -104,6 +108,24 @@ namespace HiredHands.Game.Server
 			return m_vitals.TryGetValue(identityId, out v) ? v : string.Empty;
 		}
 
+		/// <summary>Asks the plugin how much air there is to breathe at a point (sitting in <paramref name="seatId"/> if
+		/// not 0); the answer comes back during the call. -1 when the plugin isn't there or didn't answer.</summary>
+		/// <summary>Whether the plugin measures air (Phase 16): an older plugin answers the handshake with the same
+		/// protocol but leaves air requests unanswered, and the answer is synchronous.</summary>
+		public bool AnswersAir()
+		{
+			return RequestAir(VRageMath.Vector3D.Zero, 0) >= 0;
+		}
+
+		public double RequestAir(VRageMath.Vector3D at, long seatId)
+		{
+			if (!m_handshake.Ready)
+				return -1;
+			long request = ++m_airRequest;
+			MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.AirRequest(request, at.X, at.Y, at.Z, seatId));
+			return m_airAnswered == request ? m_air : -1;
+		}
+
 		/// <summary>Levels reported since the last call, by the body's identity.</summary>
 		public Dictionary<long, string> TakeVitals()
 		{
@@ -161,6 +183,10 @@ namespace HiredHands.Game.Server
 					break;
 				case PluginMessageKind.Vitals:
 					m_vitals[message.IdentityId] = message.Vitals;
+					break;
+				case PluginMessageKind.Air:
+					m_airAnswered = message.Request;
+					m_air = message.Air;
 					break;
 			}
 		}

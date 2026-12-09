@@ -388,12 +388,16 @@ namespace HiredHands.Core
 			return null;
 		}
 
-		/// <summary>Crew go wherever their post is, vacuum included, so a model that needs air (no helmet) is refused.</summary>
-		public static string AirProblem(CrewRecord r, string model, bool needsOxygen)
+		/// <summary>
+		/// What a player is told on dressing a crew member in a model without a helmet (Phase 16, user 2026-12-07: such
+		/// models are allowed, with life support handled): null for a sealed suit, the tier's own, or a world without
+		/// oxygen.
+		/// </summary>
+		public static string AirNote(CrewRecord r, string model, bool needsOxygen, bool oxygenOn)
 		{
-			if (r == null || string.IsNullOrEmpty(model) || !needsOxygen)
+			if (r == null || string.IsNullOrEmpty(model) || !needsOxygen || !oxygenOn)
 				return null;
-			return model + " has no helmet and needs air; crew wear a sealed suit.";
+			return model + " has no helmet: " + r.Name + " needs breathable air, appears only where there is some, stays aboard on airless ground, and skips work in vacuum.";
 		}
 
 		/// <summary>"an Engineer", "a Medic".</summary>

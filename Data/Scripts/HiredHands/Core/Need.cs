@@ -1,6 +1,7 @@
 namespace HiredHands.Core
 {
-	/// <summary>The six things a player keeps up (Phase 11, user 2026-11-28), crew alike.</summary>
+	/// <summary>The six things a player keeps up (Phase 11, user 2026-11-28), crew alike, and the air a helmetless
+	/// body breathes (Phase 16, user 2026-12-07).</summary>
 	public enum Need
 	{
 		Health,
@@ -9,6 +10,10 @@ namespace HiredHands.Core
 		Hydrogen,
 		Food,
 		Radiation,
+
+		/// <summary>The air around a body without a helmet (the definition's NeedsOxygen: the helmet starts open and
+		/// the suit's tank is never used). Its level is the air it breathes, not a stat.</summary>
+		Air,
 	}
 
 	/// <summary>How badly a need wants seeing to.</summary>
@@ -45,5 +50,9 @@ namespace HiredHands.Core
 		/// <summary>Starving with nothing to eat: lie in a bed or cryopod, where hunger stops (MyFoodStat skips anyone in
 		/// a MyCryoChamber, beds included), until food comes (user, 2026-12-03).</summary>
 		Rest,
+
+		/// <summary>Short of air without a helmet: a room with air, a pressurized seat, else a powered cryo chamber
+		/// that gets oxygen (user, 2026-12-07).</summary>
+		Air,
 	}
 }
