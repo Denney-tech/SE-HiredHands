@@ -385,11 +385,19 @@ namespace HiredHands.Game.Server
 			string spawn = SpawnForSquad(r, faction, leader);
 			if (spawn != null)
 			{
-				// Too little air at the kit (Phase 16): it stays in the squad on standby and comes out once there is air.
-				if (r.State == CrewState.Reserve && m_spawnWantsAir)
-					r.State = CrewState.Standby;
+				// Too little air at the kit (Phase 16): it stays in the squad on standby and comes out once there is air
+				// (user, 2026-12-09: the leader hears why, and may stand it down to pick someone else).
+				if (m_spawnWantsAir)
+				{
+					if (r.State == CrewState.Reserve)
+						r.State = CrewState.Standby;
+					spawn += " They stay in your squad and join you when there's air; to take someone else instead, stand " + r.Name + " down.";
+				}
 				else if (r.State == CrewState.Reserve)
+				{
 					SquadRules.Leave(r);
+				}
+
 				Reply(sender, spawn);
 				return;
 			}

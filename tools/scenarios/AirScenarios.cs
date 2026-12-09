@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HiredHands.Core;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Game.Entities;
@@ -158,11 +159,12 @@ namespace HiredHands.Scenarios
 
     /// <summary>
     /// A squad member without a helmet in the airtight room, its leader (a stand-in bot) out on the airless floor: it
-    /// says "staying-aboard", sits in the room's seat and doesn't follow. The leader walks into the room: it gets up.
+    /// says "staying-aboard", sits in the room's seat and doesn't follow. Hungry there, it eats a meal it carries without
+    /// getting up. The leader walks into the room: it gets up.
     /// </summary>
     public sealed class HelmetlessSquadStaysAboard : AirScenario
     {
-        public override int MaxFrames => 5000;
+        public override int MaxFrames => 6000;
 
         public override IEnumerable<int> Run()
         {
@@ -170,7 +172,7 @@ namespace HiredHands.Scenarios
                 yield return w;
             if (!Ready)
                 yield break;
-            World(0f, true);
+            World(1f, true);
             long leaderBody = SpawnCrew(new Vector3I(-2, 1, 2), "Scenario Leader", "HAB");
             yield return 2;
             long leader = IdentityOf(leaderBody);
@@ -192,6 +194,13 @@ namespace HiredHands.Scenarios
             Check(Has("staying-aboard"), "it said it stays aboard (" + Find("staying-aboard")?.Detail + ")");
             Check(Character.Parent == RoomSeat, "in the room's seat (" + (Character.Parent as MyCockpit)?.DisplayNameText + ")");
             Check(DistanceTo(RoomCell) < 4.5 && !Has("short-of-air"), "it never went out into the vacuum");
+
+            Give(Item("MealPack_Lasagna"), 1);
+            Food = 0.25;
+            foreach (var w in Walk(() => Has("ate"), 900))
+                yield return w;
+            Check(Has("ate"), "hungry while staying aboard, it ate the meal it carries (" + Reports() + ")");
+            Check(Character.Parent == RoomSeat, "without leaving its seat");
 
             MoveTo(leaderCharacter, RoomCell);
             foreach (var w in Walk(() => Character.Parent == null, 900))
@@ -326,6 +335,118 @@ namespace HiredHands.Scenarios
                 yield return 10;
             Check(!door.Open, "the door is shut");
             Check(RoomAir() >= 0, "and the room is airtight again");
+        }
+    }
+
+    /// <summary>
+    /// A guard without a helmet in the airtight room, its suit down to 20 % energy: it sits in the room's passenger
+    /// seat to recharge, and stays there while the room keeps its air. The room is breached: low air ends the recharge
+    /// ("short-of-air"), and it gets up and goes to the pressurized cockpit seat in the vacuum.
+    /// </summary>
+    public sealed class HelmetlessCareGivesWayToAir : AirScenario
+    {
+        public override int MaxFrames => 7000;
+
+        public override IEnumerable<int> Run()
+        {
+            foreach (var w in SetUpOwnedStation(new Vector3D(7000, 0, 7600), "HAE"))
+                yield return w;
+            if (!Ready)
+                yield break;
+            World(0f, true);
+            MoveTo(Character, RoomCell);
+            foreach (var w in FillRoom())
+                yield return w;
+            if (!Check(RoomAir() > 0.95, "the room is airtight and full of air (" + RoomAir().ToString("P0") + ")"))
+                yield break;
+            yield return 120;
+            TakeHelmetAway(Character);
+            Assign("Duty", CrewRole.Security);
+            yield return 300;
+            Events.Clear();
+            Energy = 0.2;
+            foreach (var w in Walk(() => Character.Parent == RoomSeat, 1500))
+                yield return w;
+            Log("reports: " + Reports());
+            if (!Check(Character.Parent == RoomSeat, "low on energy, it sat in the room's seat (" + (Character.Parent as MyCockpit)?.DisplayNameText + ", " + Where() + ")"))
+                yield break;
+            Energy = 0.1; // keep the recharge going while the room has air
+            yield return 300;
+            Check(Character.Parent == RoomSeat && !Has("short-of-air"), "with air in the room, it stays seated recharging");
+
+            Events.Clear();
+            Energy = 0.1;
+            Station.Grid.RazeBlock(BreachCell);
+            foreach (var w in Walk(() => Character.Parent == Cockpit, 3000))
+                yield return w;
+            Log("reports: " + Reports() + "; air " + RoomAir().ToString("P0"));
+            Check(Has("short-of-air"), "the breach left it short of air, and it said so");
+            Check(Character.Parent == Cockpit, "it left the recharge for the pressurized cockpit seat (" + (Character.Parent as MyCockpit)?.DisplayNameText + ", " + Where() + ")");
+            Check(!Character.IsDead, "alive");
+        }
+    }
+
+    /// <summary>
+    /// A guard without a helmet in the airtight room, full of air, whose only seat is a pressurized cockpit seat with an
+    /// empty tank: its pilot would breathe the tank, not the room. Low on energy, it never picks that seat for its
+    /// recharge (before, it picked it again and again, and each time refused the walk there), and takes no harm.
+    /// </summary>
+    public sealed class HelmetlessCrewSkipsEmptySeat : AirScenario
+    {
+        public override int MaxFrames => 3000;
+
+        protected override bool WithCockpit => false;
+
+        protected override void AddEastCell(List<MyObjectBuilder_CubeBlock> blocks)
+        {
+            blocks.Add(TestStation.Place(new MyObjectBuilder_Cockpit { OxygenLevel = 0f }, "LargeBlockCockpitSeat", RoomSeatCell));
+        }
+
+        public override IEnumerable<int> Run()
+        {
+            foreach (var w in SetUpOwnedStation(new Vector3D(7000, 0, 8000), "HAF"))
+                yield return w;
+            if (!Ready)
+                yield break;
+            World(0f, true);
+            MoveTo(Character, RoomCell);
+            foreach (var w in FillRoom())
+                yield return w;
+            if (!Check(RoomAir() > 0.95, "the room is airtight and full of air (" + RoomAir().ToString("P0") + ")"))
+                yield break;
+            if (!Check(RoomSeat != null && RoomSeat.BlockDefinition.IsPressurized && RoomSeat.OxygenFillLevel < 0.1, "the room's seat is pressurized, its tank empty (" + RoomSeat?.OxygenFillLevel.ToString("P0") + ")"))
+                yield break;
+            yield return 120;
+            TakeHelmetAway(Character);
+            double before = Health;
+            Assign("Duty", CrewRole.Security);
+            yield return 300;
+            Events.Clear();
+            var spot = RoomSeat.PositionComp.WorldAABB.Center;
+            int refusals = GameLogLines("won't walk to").Count;
+            Energy = 0.2;
+            foreach (var w in Walk(() => Character.Parent != null, 1500))
+                yield return w;
+            Log("reports: " + Reports() + "; seat tank " + RoomSeat.OxygenFillLevel.ToString("P0"));
+            Check(Character.Parent != RoomSeat, "it never sat in the seat with the empty tank (" + Where() + ")");
+            var toSeat = GameLogLines("won't walk to").Skip(refusals).Where(l => SeatSpot(l, spot)).ToList();
+            Check(toSeat.Count == 0, "and never chose it for the recharge (" + toSeat.Count + " walks there refused)");
+            Check(!Has("short-of-air") && Health >= before, "and kept its air, unharmed (" + before.ToString("0") + " to " + Health.ToString("0") + ")");
+        }
+
+        /// <summary>Whether a "won't walk to (x, y, z)" line names a point within 2 m of the seat.</summary>
+        private static bool SeatSpot(string line, Vector3D seat)
+        {
+            int open = line.IndexOf("won't walk to (", System.StringComparison.Ordinal);
+            int close = open < 0 ? -1 : line.IndexOf(')', open);
+            if (close < 0)
+                return false;
+            var parts = line.Substring(open + 15, close - open - 15).Split(',');
+            double x, y, z;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return parts.Length == 3 && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out x)
+                && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out y) && double.TryParse(parts[2], System.Globalization.NumberStyles.Float, inv, out z)
+                && Vector3D.Distance(new Vector3D(x, y, z), seat) < 2;
         }
     }
 }

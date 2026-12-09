@@ -35,9 +35,6 @@ public partial class HiredHandsCrewActions
 
     private const double GoalAirMeters = 0.25;
 
-    /// <summary>How much above the definition's damage level a breathing body wants its air.</summary>
-    private const double AirMargin = 0.05;
-
     private static readonly List<MyEntity> s_airNear = new();
 
     /// <summary>The care walk to air is the squad's stay aboard (done when the leader has air again).</summary>
@@ -111,9 +108,7 @@ public partial class HiredHandsCrewActions
     /// definition starts to hurt it (PressureLevelForLowDamage, 0.5 for the game's own; a mod's may be higher).</summary>
     private static double AirWanted(Assignment a, MyCharacter character)
     {
-        double wanted = SurvivalRules.Threshold(Need.Air, a.Survival, a.InjuredPercent);
-        double damage = character?.Definition?.PressureLevelForLowDamage ?? 0;
-        return damage > 0 && damage < 1 ? System.Math.Max(wanted, System.Math.Min(1, damage + AirMargin)) : wanted;
+        return SurvivalRules.AirWanted(SurvivalRules.Threshold(Need.Air, a.Survival, a.InjuredPercent), character?.Definition?.PressureLevelForLowDamage ?? 0);
     }
 
     /// <summary>
@@ -203,26 +198,35 @@ public partial class HiredHandsCrewActions
                 return false;
 
             // A pressurized seat's own oxygen is what its pilot breathes; any other seat is as good as the room it is in.
-            if (seat is MyCryoChamber cryo && cryo.BlockDefinition.IsPressurized)
-                return cryo.IsWorking && SeatGivesGas(cryo, MyCharacterOxygenComponent.OxygenId);
             if (seat.BlockDefinition.IsPressurized)
-                return seat.OxygenFillLevel >= wanted || SeatGivesGas(seat, MyCharacterOxygenComponent.OxygenId);
+                return SeatHasAir(seat, wanted);
         }
 
         return BlockAir(block) >= wanted;
     }
 
-    /// <summary>For a body without a helmet, whether a block is reachable without losing its air: a pressurized seat
-    /// that has air to give (its own, or O2 over conveyors; a cryo chamber must also work), or a block where there is
-    /// air to breathe.</summary>
+    /// <summary>
+    /// Whether a pressurized seat has air for its pilot, who breathes only the seat's own oxygen: its fill, O2 over
+    /// conveyors, or a planet's air there (the seat tops up to it: MyCockpit.UpdateBeforeSimulation100). A room's air
+    /// never fills it. A cryo chamber must work and get O2 over conveyors (user, 2026-12-07).
+    /// </summary>
+    private static bool SeatHasAir(MyCockpit seat, double wanted)
+    {
+        if (!MySession.Static.Settings.EnableOxygen)
+            return true;
+        if (seat is MyCryoChamber cryo)
+            return cryo.IsWorking && SeatGivesGas(cryo, MyCharacterOxygenComponent.OxygenId);
+        return seat.OxygenFillLevel >= wanted || SeatGivesGas(seat, MyCharacterOxygenComponent.OxygenId)
+            || MyOxygenProviderSystem.GetOxygenInPoint(seat.CubeGrid.GridIntegerToWorld(seat.Position)) >= wanted;
+    }
+
+    /// <summary>For a body without a helmet, whether care at a block leaves it its air: a pressurized seat only by its
+    /// own air (<see cref="SeatHasAir"/>, whatever the room has), any other block by the air where it stands.</summary>
     private bool GivesAirAround(Assignment a, MyTerminalBlock block)
     {
         double wanted = AirWanted(a, Bot?.HumanoidEntity);
-        if (block is MyCryoChamber cryo && cryo.BlockDefinition.IsPressurized && cryo.IsWorking && SeatGivesGas(cryo, MyCharacterOxygenComponent.OxygenId))
-            return true;
-        if (block is MyCockpit seat && seat is not MyCryoChamber && seat.BlockDefinition.IsPressurized
-            && (seat.OxygenFillLevel >= wanted || SeatGivesGas(seat, MyCharacterOxygenComponent.OxygenId)))
-            return true;
+        if (block is MyCockpit seat && seat.BlockDefinition.IsPressurized)
+            return SeatHasAir(seat, wanted);
         return BlockAir(block) >= wanted;
     }
 

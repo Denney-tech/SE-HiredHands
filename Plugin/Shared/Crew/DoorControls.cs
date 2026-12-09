@@ -120,11 +120,19 @@ internal static class DoorControls
         var centre = door.PositionComp.WorldAABB.Center;
         var axis = Vector3D.TransformNormal(DoorPassageAxis?.Invoke(door, null) is Vector3D local ? local : Vector3D.Forward, door.WorldMatrix);
         var side = Math.Sign(Vector3D.Dot(at - centre, axis));
-        var pick = buttons.OrderBy(b => Math.Sign(Vector3D.Dot(b.Panel.PositionComp.WorldAABB.Center - centre, axis)) == side ? 0 : 1)
-            .ThenBy(b => b.Distance(at)).First();
-        if (Press(pick, identity))
-            Common.Logger.Info($"Crew {identity} pressed {pick.Panel.DisplayNameText} button {pick.Index + 1} for {door.DisplayNameText}");
-        return true;
+        // The nearest on its own side first; a button that refuses the press gives way to the next.
+        foreach (var pick in buttons.OrderBy(b => Math.Sign(Vector3D.Dot(b.Panel.PositionComp.WorldAABB.Center - centre, axis)) == side ? 0 : 1)
+            .ThenBy(b => b.Distance(at)))
+        {
+            if (Press(pick, identity))
+            {
+                Common.Logger.Info($"Crew {identity} pressed {pick.Panel.DisplayNameText} button {pick.Index + 1} for {door.DisplayNameText}");
+                return true;
+            }
+        }
+
+        s_holding.Remove(identity);
+        return false; // no button would take the press: the game's own opening
     }
 
     /// <summary>Whether a crew member holds at a door it is cycling (renewed by the game's open requests).</summary>
@@ -146,8 +154,7 @@ internal static class DoorControls
         {
             if (ButtonsFor(door).Any(b => Waiting(b, now)))
                 return false;
-            var pick = buttons.OrderBy(b => b.Distance(at)).First();
-            return Press(pick, identity);
+            return buttons.OrderBy(b => b.Distance(at)).Any(b => Press(b, identity));
         }
 
         if (!door.Enabled || !door.IsWorking || !(door.AnyoneCanUse || door.HasPlayerAccess(identity)) || Vector3D.Distance(door.PositionComp.WorldAABB.Center, at) > ReachMeters)
@@ -201,15 +208,11 @@ internal static class DoorControls
     }
 
     /// <summary>Whether a press of this button, or another driving the same blocks, still works: within
-    /// <see cref="QuietSeconds"/> of a press, or while a timer counts down, a vent cycles or a door moves (at most
-    /// <see cref="CycleSeconds"/> after the press).</summary>
+    /// <see cref="QuietSeconds"/> of a crew press, or while a timer counts down, a vent cycles or a door moves, whoever
+    /// started it (a cycle that never ends is cut by the hold's own <see cref="CycleSeconds"/>).</summary>
     private static bool Waiting(Button b, double now)
     {
-        if (!s_pressed.TryGetValue(b.Key, out var at))
-            return Busy(b);
-        if (now - at < QuietSeconds)
-            return true;
-        return now - at < CycleSeconds && Busy(b);
+        return (s_pressed.TryGetValue(b.Key, out var at) && now - at < QuietSeconds) || Busy(b);
     }
 
     private static bool Busy(Button b)
@@ -229,10 +232,13 @@ internal static class DoorControls
         return false;
     }
 
+    /// <summary>Whether crew may press the button, and it still holds the item it was mapped from (a builder may
+    /// change the slot within <see cref="CacheSeconds"/>).</summary>
     private static bool Usable(Button b, long identity)
     {
         var panel = b.Panel;
-        return !panel.MarkedForClose && panel.IsWorking && (panel.AnyoneCanUse || panel.HasPlayerAccess(identity)) && panel.Toolbar.GetItemAtIndex(b.Index) != null;
+        return !panel.MarkedForClose && panel.IsWorking && (panel.AnyoneCanUse || panel.HasPlayerAccess(identity))
+            && panel.Toolbar.GetItemAtIndex(b.Index) is MyToolbarItem item && ReferenceEquals(item, b.Item);
     }
 
     /// <summary>Presses a button as a player at the panel does (MyButtonPanel.ActivateButton, the server's half).</summary>
@@ -241,7 +247,7 @@ internal static class DoorControls
         var panel = b.Panel;
         var toolbar = panel.Toolbar;
         var item = toolbar.GetItemAtIndex(b.Index);
-        if (item == null)
+        if (item == null || !ReferenceEquals(item, b.Item))
             return false;
         toolbar.UpdateItemForIdentity(b.Index, identity, panel.AnyoneCanUse);
         if (!toolbar.IsEnabled(b.Index) || (!panel.AnyoneCanUse && item is MyToolbarItemTerminalGroup g && !g.PlayerHasAccessToAllBlocks(identity)))
@@ -281,7 +287,7 @@ internal static class DoorControls
                     var item = panel.Toolbar.GetItemAtIndex(i);
                     if (item == null)
                         continue;
-                    var b = new Button(panel, i);
+                    var b = new Button(panel, i, item);
                     Follow(item, b, null, 0);
                     foreach (var door in b.Drives.OfType<MyDoorBase>())
                     {
@@ -341,15 +347,19 @@ internal static class DoorControls
     /// <summary>One button of a panel and every block it drives.</summary>
     internal sealed class Button
     {
-        public Button(MyButtonPanel panel, int index)
+        public Button(MyButtonPanel panel, int index, MyToolbarItem item)
         {
             Panel = panel;
             Index = index;
+            Item = item;
         }
 
         public MyButtonPanel Panel { get; }
 
         public int Index { get; }
+
+        /// <summary>The toolbar item the map was built from; a press checks the slot still holds it.</summary>
+        public MyToolbarItem Item { get; }
 
         public (long, int) Key => (Panel.EntityId, Index);
 

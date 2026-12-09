@@ -172,12 +172,14 @@ public partial class HiredHandsCrewActions
                 ModLink.SendEvent(a.IdentityId, said, Percent(v.Get(n)));
         }
 
-        if (m_careBlock != null)
-            return; // the tree is seeing to a need
+        // The tree is seeing to a need. Staying aboard for air can last as long as the leader is out in vacuum: what
+        // it carries (a meal, a kit) still goes, without leaving the seat.
+        if (m_careBlock != null && !m_aboard)
+            return;
         bool fighting = Fighting();
         foreach (var n in Urgent(levels))
         {
-            if (SeeToOnTheSpot(a, character, v, n, levels[n], fighting))
+            if ((m_careBlock == null || n != Need.Air) && SeeToOnTheSpot(a, character, v, n, levels[n], fighting, m_careBlock != null))
                 break;
         }
     }
@@ -185,9 +187,9 @@ public partial class HiredHandsCrewActions
     /// <summary>
     /// Goes down the need's steps: free recovery means nothing to do; eating or a kit happens here and now (when no
     /// item's effect is still working: the game's own rule); a walk is left to the tree's Needs branch. True when the
-    /// need is seen to (or will be).
+    /// need is seen to (or will be). <paramref name="inPlace"/>: only what it carries, no walk.
     /// </summary>
-    private bool SeeToOnTheSpot(Assignment a, MyCharacter character, Vitals v, Need need, NeedLevel level, bool fighting)
+    private bool SeeToOnTheSpot(Assignment a, MyCharacter character, Vitals v, Need need, NeedLevel level, bool fighting, bool inPlace = false)
     {
         foreach (var step in SurvivalRules.Steps(need, level, fighting, FreeRecovery(character, need, a)))
         {
@@ -214,7 +216,7 @@ public partial class HiredHandsCrewActions
                 default:
                     // A walk: the tree finds its block (HH_SeeToNeeds); a squad member goes only at critical or falling
                     // back from a fight, and a walk with nowhere to go lately gives way to the next step.
-                    if (!SurvivalRules.GoesAlone(a.InGroup, need, level, fighting) || (m_noCareUntil.TryGetValue((need, step), out var until) && Now < until))
+                    if (inPlace || !SurvivalRules.GoesAlone(a.InGroup, need, level, fighting) || (m_noCareUntil.TryGetValue((need, step), out var until) && Now < until))
                         continue;
                     return true;
             }

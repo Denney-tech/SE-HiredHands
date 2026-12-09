@@ -31,12 +31,14 @@ namespace HiredHands.Game.Server
 			return Breathes(r.Model) ? " They have no helmet: on airless ground they stay aboard, in a pressurized seat or room." : string.Empty;
 		}
 
-		/// <summary>The model a new body wears: the record's, unless it doesn't fit the tier's health band, or it has no
-		/// helmet while no plugin that measures air is here (user, 2026-12-07: the tier's sealed suit then). Empty: the
-		/// tier's own.</summary>
+		/// <summary>The model a new body wears: the record's, unless the tier's bot definition fixes the model, it doesn't
+		/// fit the tier's health band, or it has no helmet while no plugin that measures air is here (user, 2026-12-07:
+		/// the tier's sealed suit then). Empty: the tier's own.</summary>
 		private string SpawnModel(CrewRecord r, TierSettings tier)
 		{
 			string model = r.Model;
+			if (!string.IsNullOrEmpty(model) && !m_bots.CanChooseModel(tier.BotSubtype))
+				return string.Empty; // the body wears the definition's own model, so the record's air needs don't apply
 			if (!string.IsNullOrEmpty(model) && !HealthBand.Of(tier).Fits(ModelCatalog.MaxHealth(model)))
 			{
 				Log.Info(r.Name + "'s model " + model + " doesn't fit their tier (" + HealthBand.Of(tier).Describe() + "); they wear their tier's own.");
@@ -54,7 +56,8 @@ namespace HiredHands.Game.Server
 
 		/// <summary>
 		/// Why a body in <paramref name="model"/> can't appear at <paramref name="at"/> (sitting in
-		/// <paramref name="seatId"/> if not 0): no helmet and too little air there (below Survival's AirPercent). Null
+		/// <paramref name="seatId"/> if not 0): no helmet and too little air there (below Survival's AirPercent, or too
+		/// near the air that already hurts the model: <see cref="SurvivalRules.AirWanted"/>, as the plugin reckons it). Null
 		/// when it can. A plugin that can't tell never gets a helmetless model (<see cref="SpawnModel"/>). The faction
 		/// hears it once, until the crew member appears.
 		/// </summary>
@@ -65,7 +68,8 @@ namespace HiredHands.Game.Server
 				return null;
 			var centre = at.Translation + (at.Up * 0.9); // the body's middle, where the game measures a room
 			double air = m_plugin.RequestAir(centre, seatId);
-			if (air < 0 || air * 100 >= m_settings.Survival.AirPercent)
+			double wanted = SurvivalRules.AirWanted(SurvivalRules.Threshold(Need.Air, m_settings.Survival, 0), ModelCatalog.AirDamage(model));
+			if (air < 0 || air >= wanted)
 				return null;
 			m_spawnWantsAir = true;
 			string text = r.Name + " has no helmet, and the air at " + place + " is at " + (int)System.Math.Round(air * 100) +

@@ -1035,27 +1035,32 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   airtight room's, else the place's (planets only), and never its suit tank. Damage starts at the definition's
   `PressureLevelForLowDamage` (0.5); in vacuum it dies in about 24 s. With oxygen on, `Need.Air` replaces Oxygen for
   it (`SurvivalRules`): low below Settings `Survival/AirPercent` (60), critical at the definition's damage level. Air
-  is read live from `EnvironmentOxygenLevel` and never kept on the record. The air the plugin wants for walks,
-  refuges and recovery (`AirWanted`) is `AirPercent`, or 5% above the damage level when a mod's definition sets it
-  higher.
+  is read live from `EnvironmentOxygenLevel` and never kept on the record. The air wanted for spawning, walks,
+  refuges and recovery (`SurvivalRules.AirWanted`, the mod's and the plugin's alike) is `AirPercent`, or 5% above
+  the model's damage level when that is higher (a low `AirPercent`, or a mod's definition).
 - **Choosing a model:** never rolled (`RollLooks` keeps the helmet filter); the appearance pane takes it with a note,
   `Rules.AirNote` explains it after the change, and the squad button's hover warns (`CrewScreenModel.SquadAirNote`).
 - **Spawning** (`ServerCore.Air`): `AirProblem` asks the plugin for the air at the spawn point's head height, or in
   the helm seat for a pilot (`AirRequest`/`AirReport`; the plugin's `AirAt` mirrors the game's breathing). Below
-  `AirPercent` the crew member stays on standby and the faction is told once why. A post without air is accepted with
+  the air wanted the crew member stays on standby and the faction is told once why. A tier whose bot definition fixes
+  the model spawns that model, so a helmetless look saved on the record doesn't hold it back. A post without air is accepted with
   that warning (user: posts in vacuum are allowed; spawning waits for air).
 - **Without the plugin** (`ServerCore.SpawnModel`): a helmetless model spawns in its tier's own sealed suit, logged,
   and keeps the chosen model on the record. So does it with an older plugin, which answers the handshake with the
   same protocol but not the air request (`PluginLink.AnswersAir`, a synchronous probe). A Reserve hire joining a
-  squad at a kit without air stays in the squad on standby and comes out when there is air (`Redeploy`).
+  squad at a kit without air stays in the squad on standby and comes out when there is air (`Redeploy`); the leader
+  is told why and that standing it down frees the place for someone else (user, 2026-12-09). A deployed member
+  joining from afar has left its post by then.
 - **Short of air** (plugin `HiredHandsCrewActions.Air`, `Needs`): it radios "short-of-air" and goes alone, even from
   a squad (`GoesAlone`), to the nearest air: a free pressurized cockpit with air in it or O2 on its conveyors, a place
   whose air is at `AirPercent`, and a working, O2-fed cryo chamber last. In a seat it stays until the room around it
   has air again. With nowhere to go it seals its room ("sealing"): the open doors touching its leaking room within
   12 m, closed by a button whose action closes them or directly, tried again every 5 s. Low air ends any other care
   under way (resting for food, say) unless that care is breathing from its seat, and low air comes before every
-  other need, critical ones too (`SurvivalRules.Worst`). Other care picks a pressurized seat only if it has air to
-  give (`GivesAirAround`).
+  other need, critical ones too (`SurvivalRules.Worst`). Its pilot breathes only a pressurized seat's own oxygen, which
+  a room's air never fills (only O2 on its conveyors, bottles on its grid below 20%, or a planet's air:
+  `MyCockpit.UpdateBeforeSimulation100`), so care picks such a seat only by that (`SeatHasAir`), whatever the room
+  has. Staying aboard for air, it still eats a meal or uses a kit it carries, without getting up.
 - **Jobs in vacuum are skipped:** every walk (`HH_GotoUntilArrival`, which the care walk uses too) refuses a goal
   whose air is too thin, except the walk to air, logged once per goal; the goal's air is read again every 0.5 s or
   0.25 m. A deck walk (a vehicle's deck near a planet) keeps to cells with air (the goal's cells too, unless the
@@ -1074,9 +1079,11 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   request for a closed door that button panels drive into one press of a usable button within 6 m, on its side of
   the door (the door's passage axis). Buttons count when their action reaches the door directly, through a group, or
   through timers up to 3 deep (a timer's Stop and OnOff_Off aren't followed; a timer reached again by a shorter path
-  is followed again). A button whose direct action on the door doesn't open it (OnOff_On, say) isn't pressed to
-  open it. The walk holds at the door (`WaitForClearPathCountdown`) while a cycle runs (a timer counting down, a vent
-  changing pressure, a door moving) and never presses again meanwhile; the wait doesn't count as being stuck and
+  is followed again). The map is kept 10 s, and a button whose slot was changed since isn't pressed. A button whose
+  direct action on the door doesn't open it (OnOff_On, say) isn't pressed to open it; one that refuses the press (a
+  disabled slot, a group the crew can't use) gives way to the next. The walk holds at the door
+  (`WaitForClearPathCountdown`) while a cycle runs (a timer counting down, a vent changing pressure, a door moving,
+  whoever started it) and never presses again meanwhile; the wait doesn't count as being stuck and
   starts no teleport cooldown (`MoveWatch.Paused`). After 60 s, or with no usable button in reach, the game opens
   the door itself; coming back to the door more than 3 s later is a new crossing. A button on the far side is used
   only when none on the near side is in reach: pressing it keeps the cycle, where opening the door directly would
@@ -1084,8 +1091,10 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   Doors no button drives, and other bots, are left to the game. Disabled doors are navmesh obstacles, so crew never
   route through them; airlocks run by programmable blocks are opaque to this and the door opens directly.
 - **Radio:** `short-of-air`, `sealing` and `staying-aboard`, two lines each.
-- **Scenarios:** `HelmetlessCrewKeepsToAir`, `HelmetlessSquadStaysAboard`, `HelmetlessCrewSealsRoom`,
-  `CrewCyclesButtonDoor` (`tools/scenarios/AirScenarios.cs`), and `CrewWearsSkins`'s helmetless hire posted in vacuum.
+- **Scenarios:** `HelmetlessCrewKeepsToAir`, `HelmetlessSquadStaysAboard` (eating while aboard too),
+  `HelmetlessCrewSealsRoom`, `HelmetlessCareGivesWayToAir` (a recharge in a seat ends when the room is breached),
+  `HelmetlessCrewSkipsEmptySeat` (a pressurized seat with an empty tank in a room with air), `CrewCyclesButtonDoor`
+  (`tools/scenarios/AirScenarios.cs`), and `CrewWearsSkins`'s helmetless hire posted in vacuum.
 
 ## Controls on Rich HUD (mod; user decisions 2026-12-06)
 
@@ -1204,8 +1213,8 @@ The user does all in-game testing. These gates run instead:
    the hire fee, paydays and what is owed, morale by day and event, quitting, experience and gear, the ledger and its
    summary, the memorial, mood lines, the record, assignment and view fields, the screen's wage line)
    (2026-12-07: 2034 checks), and helmetless crew (when Air applies, its threshold, levels and care step, going alone,
-   the live reading, the assignment's AirPercent field, the air request and report, the model notes) (2026-12-08:
-   2097 checks).
+   the live reading, the assignment's AirPercent field, the air request and report, the model notes, the air wanted
+   by damage level) (2026-12-09: 2103 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`
@@ -1399,6 +1408,12 @@ The user does all in-game testing. These gates run instead:
      drives through a 3 s timer presses the button once, waits for the timer and walks out, never teleported
      (`CrewCyclesButtonDoor`). This found that the game computes rooms only with a vent on the grid, and that a room's
      `Blocks` list is empty outside `GetRooms` (the plugin reads its cells instead).
+   - (2026-12-09) helmetless review fixes: a guard recharging in the room's seat stays while the room has air and gets
+     up for the pressurized cockpit when the room is breached (`HelmetlessCareGivesWayToAir`); a squad member staying
+     aboard eats a meal it carries without getting up (`HelmetlessSquadStaysAboard`); a pressurized seat with an empty
+     tank in a room full of air is never chosen for a recharge (`HelmetlessCrewSkipsEmptySeat`). This found that the
+     old choice picked that seat again and again, each time refusing the walk to it, because a room's air never fills
+     a seat's tank in space.
   Scenario notes: faction tags must be unique across the whole run (one world); `Walk` starts sampling afresh after a scenario wait (the "1.6 m jumps" were waits between walks);
    bots that stand in for players get an idle assignment, or the 2-minute removal pass takes them; the spawn kit is
    random, so the attack scenario hands its member a rifle (a pistol took too long).

@@ -17,6 +17,9 @@ namespace HiredHands.Core
 		/// PressureLevelForLowDamage, 0.5 on every vanilla suit), when the definition doesn't say.</summary>
 		public const double AirDamageLevel = 0.5;
 
+		/// <summary>How far above its damage level a body without a helmet wants its air.</summary>
+		public const double AirMargin = 0.05;
+
 		/// <summary>Said once when the air around a helmetless crew member turns low (detail: the level).</summary>
 		public const string ShortOfAirEvent = "short-of-air";
 
@@ -115,6 +118,14 @@ namespace HiredHands.Core
 
 		/// <summary>The threshold of a need as a share: Settings' Survival thresholds, and for health the injured
 		/// threshold.</summary>
+		/// <summary>The air a body without a helmet wants: <paramref name="threshold"/> (Survival's AirPercent), and
+		/// <see cref="AirMargin"/> above <paramref name="damage"/>, its definition's PressureLevelForLowDamage (0.5 on the
+		/// game's suits; a mod's may be higher). A damage level outside 0..1 means unknown: the threshold alone.</summary>
+		public static double AirWanted(double threshold, double damage)
+		{
+			return damage > 0 && damage < 1 ? System.Math.Max(threshold, System.Math.Min(1, damage + AirMargin)) : threshold;
+		}
+
 		public static double Threshold(Need need, SurvivalSettings s, int injuredPercent)
 		{
 			if (s == null)

@@ -99,6 +99,14 @@ namespace HiredHands.Game
 			return needs;
 		}
 
+		/// <summary>The air at or below which the game hurts a body of this model (its PressureLevelForLowDamage); 0 when
+		/// the model is unknown.</summary>
+		public static double AirDamage(string model)
+		{
+			var c = Find(model);
+			return c != null ? c.PressureLevelForLowDamage : 0;
+		}
+
 		/// <summary>The gender radio lines use for a model (see <see cref="Looks.GenderOf"/>).</summary>
 		public static string Gender(MyCharacterDefinition c)
 		{
