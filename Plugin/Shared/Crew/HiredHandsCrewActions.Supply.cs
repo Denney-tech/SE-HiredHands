@@ -518,11 +518,13 @@ public partial class HiredHandsCrewActions
                 job.Items.Add(new KeyValuePair<MyDefinitionId, int>(PickMagazine(magazines, inventory, sources), n));
         }
 
-        if (crew == null && MySession.Static.Players.IdentityIsNpc(identityId) == false)
+        if (crew == null)
         {
+            // A player, or another crew mod's allied bot: what its stats and suit actually use.
             var stats = person.StatComp;
             AddKits(job, inventory, Offered(sources, helper), KitItem.Medkit, stats != null && stats.HealthRatio < SupplyRules.HealthLow, asked);
-            AddKits(job, inventory, Offered(sources, helper), KitItem.Powerkit, person.SuitEnergyLevel < SupplyRules.EnergyLow, asked);
+            if (!Traits(person).UnlimitedEnergy)
+                AddKits(job, inventory, Offered(sources, helper), KitItem.Powerkit, person.SuitEnergyLevel < SupplyRules.EnergyLow, asked);
             if (stats != null && stats.TryGetStat(FoodStat, out var food) && food.MaxValue > 0)
                 AddKits(job, inventory, Offered(sources, helper), KitItem.Meal, food.Value / food.MaxValue < SupplyRules.FoodLow, asked);
         }
@@ -605,15 +607,24 @@ public partial class HiredHandsCrewActions
         foreach (var grid in MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home))
             box.Include(grid.PositionComp.WorldAABB);
         box = box.GetInflated(SupplyRules.PersonRangeMeters);
+        var seen = new HashSet<long>();
         foreach (long member in faction.Members.Keys.ToList())
         {
             if (member == identityId || MySession.Static.Players.TryGetIdentity(member)?.Character is not MyCharacter character
                 || character.IsDead || character.MarkedForClose || (character.Parent != null && character.Parent is not MyCryoChamber)
                 || box.Contains(character.PositionComp.GetPosition()) == ContainmentType.Disjoint)
                 continue;
-            if (CrewRegistry.Get(member) == null && MySession.Static.Players.IdentityIsNpc(member))
-                continue; // another mod's NPC
-            yield return (character, member);
+            seen.Add(member);
+            yield return (character, member); // another mod's bot in our faction (Living Crews can) is a crewmate too
+        }
+
+        // Other crew mods' bots in a faction friendly to ours (mod compatibility, user 2026-12-09).
+        var center = box.Center;
+        foreach (var other in OtherCrews.AlliedNear(center, box.HalfExtents.Length(), identityId))
+        {
+            if (seen.Add(other.IdentityId) && (other.Character.Parent == null || other.Character.Parent is MyCryoChamber)
+                && box.Contains(other.Character.PositionComp.GetPosition()) != ContainmentType.Disjoint)
+                yield return (other.Character, other.IdentityId);
         }
     }
 

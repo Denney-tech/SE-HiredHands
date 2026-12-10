@@ -319,7 +319,6 @@ public static class OrderWatch
 
     private static void KitNeeds(MyCubeGrid home, Assignment a, List<Assignment> crew, List<Need> needs)
     {
-        var world = HiredHandsCrewActions.World();
         var sources = CrewInventory.Sources(home, a.IdentityId).Select(CrewInventory.InventoryOf).Where(i => i != null).ToList();
         var group = new HashSet<long>(MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home).Select(g => g.EntityId));
         foreach (var kind in Provisions.All.Where(k => k != KitItem.Meal))
@@ -332,7 +331,7 @@ public static class OrderWatch
             {
                 var body = MySession.Static.Players.TryGetIdentity(x.IdentityId)?.Character;
                 if (body != null && !body.IsDead)
-                    target += Provisions.Wanted(kind, x.Kit, x.Role, SurvivalRules.Applies(Provisions.For(kind), world, HiredHandsCrewActions.Traits(body)));
+                    target += Provisions.Wanted(kind, x.Kit, x.Role, Provisions.Applies(kind, HiredHandsCrewActions.World(x), HiredHandsCrewActions.Traits(body)));
             }
 
             int stored = sources.Sum(i => HiredHandsCrewActions.KitCount(i, kind));

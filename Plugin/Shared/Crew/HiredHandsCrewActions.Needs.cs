@@ -58,6 +58,19 @@ public partial class HiredHandsCrewActions
 
     private static readonly MyStringHash ImmunityStat = MyStringHash.GetOrCompute("RadiationImmunity");
 
+    // iSurvival's stats (mod compatibility, 2026-12-09): its body stats, and the stats its food adds to the groups through.
+    private static readonly MyStringHash WaterStat = MyStringHash.GetOrCompute("Water");
+
+    private static readonly MyStringHash FatigueStat = MyStringHash.GetOrCompute("Fatigue");
+
+    private static readonly MyStringHash StomachStat = MyStringHash.GetOrCompute("Stomach");
+
+    private static readonly MyStringHash[] GroupStats =
+        { MyStringHash.GetOrCompute("Carbs"), MyStringHash.GetOrCompute("Protein"), MyStringHash.GetOrCompute("Vitamins"), MyStringHash.GetOrCompute("Fats") };
+
+    private static readonly MyStringHash[] EatStats =
+        { MyStringHash.GetOrCompute("EatCarbs"), MyStringHash.GetOrCompute("EatProtein"), MyStringHash.GetOrCompute("EatVitamins"), MyStringHash.GetOrCompute("EatFats") };
+
     private static readonly FieldInfo TargetLastSeenField =
         typeof(MyCombatAstronautActions).GetField("m_targetLastSeenMs", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -234,6 +247,10 @@ public partial class HiredHandsCrewActions
         double food = v.Food < 0 ? 0 : v.Food;
         switch (need)
         {
+            case Need.Thirst:
+                return Consumables.Drink(carried, v.Water < 0 ? 0 : v.Water);
+            case Need.Diet:
+                return Consumables.DietMeal(carried, v);
             case Need.Food:
                 return Consumables.Meal(carried, food, v.Health, SurvivalRules.Threshold(Need.Health, a.Survival, a.InjuredPercent), level == NeedLevel.Critical, false);
             case Need.Health:
@@ -315,7 +332,7 @@ public partial class HiredHandsCrewActions
 
     private static Dictionary<Need, NeedLevel> Levels(Assignment a, MyCharacter character, Vitals v)
     {
-        var world = World();
+        var world = World(a);
         var suit = Traits(character);
         double radiationCritical = 0;
         if (character.StatComp.TryGetStat(RadiationStat, out var radiation) && radiation.StatDefinition is MyRadiationStatDefinition rd)
@@ -364,6 +381,14 @@ public partial class HiredHandsCrewActions
         return new SurvivalWorld { Oxygen = s.EnableOxygen, Jetpack = s.EnableJetpack, FoodRate = s.FoodConsumptionRate, Radiation = s.EnableRadiation };
     }
 
+    /// <summary>The world's survival settings for a crew member: other mods' needs as its assignment's Survival/ModNeeds says.</summary>
+    internal static SurvivalWorld World(Assignment a)
+    {
+        var w = World();
+        w.ModNeeds = a?.Survival == null || a.Survival.ModNeeds;
+        return w;
+    }
+
     internal static SuitTraits Traits(MyCharacter c)
     {
         var d = c.Definition;
@@ -375,6 +400,9 @@ public partial class HiredHandsCrewActions
             FuelGas = fuel.SubtypeName,
             HasFood = c.StatComp?.TryGetStat(FoodStat, out _) == true,
             HasRadiation = c.StatComp?.TryGetStat(RadiationStat, out _) == true,
+            HasWater = c.StatComp?.TryGetStat(WaterStat, out _) == true,
+            HasFatigue = c.StatComp?.TryGetStat(FatigueStat, out _) == true,
+            HasDiet = c.StatComp != null && GroupStats.All(g => c.StatComp.TryGetStat(g, out _)),
             UnlimitedEnergy = d == null || d.UnlimitedSuitEnergy || c.SuitBattery == null,
             Breathes = c.OxygenComponent?.NeedsOxygenFromSuit == true,
         };
@@ -402,6 +430,13 @@ public partial class HiredHandsCrewActions
             Radiation = Share(c, RadiationStat),
             Immunity = Share(c, ImmunityStat),
             Air = suit.Breathes && c.OxygenComponent != null ? c.OxygenComponent.EnvironmentOxygenLevel : Vitals.None,
+            Water = Share(c, WaterStat),
+            Fatigue = Share(c, FatigueStat),
+            Carbs = Share(c, GroupStats[0]),
+            Protein = Share(c, GroupStats[1]),
+            Vitamins = Share(c, GroupStats[2]),
+            Fats = Share(c, GroupStats[3]),
+            Stomach = Share(c, StomachStat),
         };
         return v;
     }
@@ -416,6 +451,12 @@ public partial class HiredHandsCrewActions
         SetShare(c, FoodStat, v.Food);
         SetShare(c, RadiationStat, v.Radiation);
         SetShare(c, ImmunityStat, v.Immunity);
+        SetShare(c, WaterStat, v.Water);
+        SetShare(c, FatigueStat, v.Fatigue);
+        SetShare(c, GroupStats[0], v.Carbs);
+        SetShare(c, GroupStats[1], v.Protein);
+        SetShare(c, GroupStats[2], v.Vitamins);
+        SetShare(c, GroupStats[3], v.Fats);
         if (v.Energy >= 0 && !suit.UnlimitedEnergy)
             c.SuitBattery.ResourceSource.SetRemainingCapacityByType(MyResourceDistributorComponent.ElectricityId, (float)v.Energy * 1E-05f);
         if (v.Oxygen >= 0 && suit.UsesOxygen)
@@ -468,6 +509,16 @@ public partial class HiredHandsCrewActions
                 e.Immunity += total;
             else if (s.NameHash == EnergyStat)
                 e.Energy += total;
+            else if (s.NameHash == WaterStat)
+                e.Water += total;
+            else if (s.NameHash == EatStats[0])
+                e.Carbs += total;
+            else if (s.NameHash == EatStats[1])
+                e.Protein += total;
+            else if (s.NameHash == EatStats[2])
+                e.Vitamins += total;
+            else if (s.NameHash == EatStats[3])
+                e.Fats += total;
         }
 
         return e;
@@ -498,7 +549,7 @@ public partial class HiredHandsCrewActions
     /// <summary>How many of each kind this crew member should keep (none where the need doesn't apply).</summary>
     private static int KitWanted(Assignment a, MyCharacter character, KitItem kind)
     {
-        return Provisions.Wanted(kind, a.Kit, a.Role, SurvivalRules.Applies(Provisions.For(kind), World(), Traits(character)));
+        return Provisions.Wanted(kind, a.Kit, a.Role, Provisions.Applies(kind, World(a), Traits(character)));
     }
 
     /// <summary>How a crew member's needs stand now (none apply without an assignment).</summary>
@@ -517,8 +568,8 @@ public partial class HiredHandsCrewActions
         string fuel = FuelOf(person).SubtypeName;
         foreach (var kind in Provisions.All)
         {
-            if (!levels.TryGetValue(Provisions.For(kind), out var level) || level == NeedLevel.Ok || KitCount(inventory, kind, fuel) > 0
-                || items.Any(kv => IsKitItem(kind, kv.Key, fuel)))
+            var low = Provisions.Serves(kind).Where(n => levels.TryGetValue(n, out var l) && l != NeedLevel.Ok).ToList();
+            if (low.Count == 0 || KitCount(inventory, kind, fuel) > 0 || items.Any(kv => IsKitItem(kind, kv.Key, fuel)))
                 continue;
             int want = KitWanted(crew, person, kind);
             var ids = offered.Where(id => IsKitItem(kind, id, fuel)).ToList();
@@ -527,7 +578,12 @@ public partial class HiredHandsCrewActions
             MyDefinitionId pick = ids[0];
             if (kind == KitItem.Meal)
             {
-                var meal = Consumables.Meal(ids.Select(EffectOf), SurvivalRules.Threshold(Need.Food, crew.Survival, crew.InjuredPercent), 1, 0, false, true);
+                // What the low need wants: vanilla hunger the meal eaten whole at its threshold, iSurvival a drink or
+                // food for its lowest group.
+                var effects = ids.Select(EffectOf).ToList();
+                var meal = low.Contains(Need.Thirst) ? Consumables.Drink(effects, Math.Max(0, ReadVitals(person).Water))
+                    : low.Contains(Need.Diet) ? Consumables.DietMeal(effects, ReadVitals(person))
+                    : Consumables.Meal(effects, SurvivalRules.Threshold(Need.Food, crew.Survival, crew.InjuredPercent), 1, 0, false, true);
                 if (meal != null)
                     pick = ids.First(id => id.ToString() == meal.Id);
             }
@@ -608,7 +664,10 @@ public partial class HiredHandsCrewActions
                     && level == NeedLevel.Critical && Now - m_askedAirStandby >= 30)
                 {
                     // Nothing to shut either (user, 2026-12-09): the mod takes the body away until a spawn point has air.
+                    // Air gone at once can bring this before the watch says so, and the body goes with the answer.
                     m_askedAirStandby = Now;
+                    if (m_saidLow.Add(Need.Air))
+                        ModLink.SendEvent(a.IdentityId, SurvivalRules.ShortOfAirEvent, Percent(v.Get(Need.Air)));
                     Common.Logger.Info($"Crew {a.CrewId} has no air anywhere in reach and goes on standby");
                     ModLink.SendEvent(a.IdentityId, SurvivalRules.NoAirStandbyEvent, string.Empty);
                 }
@@ -630,7 +689,7 @@ public partial class HiredHandsCrewActions
                 m_nextRestCheck = Now + CareSearchSeconds;
                 if (fighting)
                     ModLink.SendEvent(a.IdentityId, SurvivalRules.FallingBackEvent, block.DisplayNameText);
-                else if (step == CareStep.Rest)
+                else if (step == CareStep.Rest && need == Need.Food)
                     ModLink.SendEvent(a.IdentityId, SurvivalRules.StarvingEvent, block.DisplayNameText);
                 else if (m_careAlone)
                     ModLink.SendEvent(a.IdentityId, SurvivalRules.ShelteringEvent, block.DisplayNameText);
@@ -769,6 +828,8 @@ public partial class HiredHandsCrewActions
     {
         if (Fighting())
             return true;
+        if (m_careNeed == Need.Rest)
+            return CareMet(a, character, ReadVitals(character)); // asleep until rested
         var v = ReadVitals(character);
         var level = Levels(a, character, v).TryGetValue(Need.Food, out var l) ? l : NeedLevel.Ok;
         if (level == NeedLevel.Ok || MealFor(character, v, Need.Food, a, NeedLevel.Critical) != null)
@@ -833,7 +894,7 @@ public partial class HiredHandsCrewActions
         switch (m_careStep)
         {
             case CareStep.Stores:
-                TakeKit(a, character, block);
+                TakeKit(a, character, block, m_careNeed);
                 FinishCare(a, true);
                 return MyBehaviorTreeState.SUCCESS;
             case CareStep.Shelter:
@@ -889,7 +950,7 @@ public partial class HiredHandsCrewActions
             if (!RestOver(a, character))
                 return MyBehaviorTreeState.RUNNING;
             seat.RemovePilot();
-            FinishCare(a, false);
+            FinishCare(a, m_careNeed == Need.Rest && CareMet(a, character, ReadVitals(character)));
             return MyBehaviorTreeState.SUCCESS;
         }
 
@@ -936,8 +997,8 @@ public partial class HiredHandsCrewActions
         {
             case CareStep.Rest:
                 // Its own bed first, else the nearest free bed or cryopod nobody else is walking to.
-                return blocks.OfType<MyCryoChamber>().FirstOrDefault(b => b.EntityId == a.BedId && StillUseful(a, b, need, step))
-                    ?? CrewInventory.Nearest(blocks.OfType<MyCryoChamber>(), from,
+                return blocks.OfType<MyCockpit>().FirstOrDefault(b => b.EntityId == a.BedId && StillUseful(a, b, need, step))
+                    ?? CrewInventory.Nearest(blocks.OfType<MyCockpit>(), from,
                         b => StillUseful(a, b, need, step) && !CrewRegistry.Reservations.IsHeldByOther(a.IdentityId, SeatKey(b.EntityId), Now));
             case CareStep.Block:
                 return CrewInventory.Nearest(blocks, from, b => b is not MyCockpit && StillUseful(a, b, need, step))
@@ -946,13 +1007,31 @@ public partial class HiredHandsCrewActions
                 return CrewInventory.Nearest(blocks.Where(b => b is MyCockpit), from, b => StillUseful(a, b, need, step))
                     ?? CrewInventory.Nearest(blocks.Where(b => b is not MyCockpit), from, b => StillUseful(a, b, need, step));
             case CareStep.Stores:
-                var kind = need == Need.Food ? KitItem.Meal : need == Need.Oxygen ? KitItem.OxygenBottle : KitItem.HydrogenBottle;
                 var inventory = character.GetInventory();
                 return CrewInventory.Nearest(blocks.Where(b => CrewInventory.TakesDeposits(b) || b is MyCargoContainer), from,
                     b => b.GetUserRelationToOwner(a.IdentityId).IsFriendly() && CrewInventory.InventoryOf(b)?.GetItems()
-                        .Any(i => IsKitItem(kind, i.Content.GetId(), FuelOf(character).SubtypeName) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0) == true);
+                        .Any(i => ServesNeed(need, i.Content.GetId(), FuelOf(character).SubtypeName) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0) == true);
             default:
                 return null;
+        }
+    }
+
+    /// <summary>Whether an item in the stores helps a need fetched from them: a meal for hunger, a drink for iSurvival's
+    /// thirst, food for its groups, a bottle of the gas.</summary>
+    private static bool ServesNeed(Need need, MyDefinitionId id, string fuel)
+    {
+        switch (need)
+        {
+            case Need.Thirst:
+                return IsKitItem(KitItem.Meal, id) && EffectOf(id) is { Water: > 0, Hurts: false };
+            case Need.Diet:
+                return IsKitItem(KitItem.Meal, id) && EffectOf(id) is { Diet: > 0, Hurts: false };
+            case Need.Food:
+                return IsKitItem(KitItem.Meal, id);
+            case Need.Oxygen:
+                return IsKitItem(KitItem.OxygenBottle, id);
+            default:
+                return IsKitItem(KitItem.HydrogenBottle, id, fuel);
         }
     }
 
@@ -995,7 +1074,9 @@ public partial class HiredHandsCrewActions
             case CareStep.Stores:
                 return true;
             case CareStep.Rest:
-                return block is MyCryoChamber bed && (bed.Pilot == null || bed.Pilot == Bot?.HumanoidEntity);
+                // Starving, hunger stops only in a cryopod; iSurvival's fatigue mends in what it counts as a bed.
+                return block is MyCockpit bed && (bed.Pilot == null || bed.Pilot == Bot?.HumanoidEntity)
+                    && (need == Need.Rest ? CrewBlocks.IsBed(bed) && SurvivalRules.SleepsIn(bed.BlockDefinition.Id.SubtypeName, bed is MyCryoChamber) : bed is MyCryoChamber);
             case CareStep.Air:
                 return GivesAir(a, block);
             case CareStep.Shelter:
@@ -1109,8 +1190,10 @@ public partial class HiredHandsCrewActions
     private double m_nextKitCheck;
 
     /// <summary>Moves what the kit lacks out of a store: meals that its crew member will eat whole at its threshold
-    /// (<see cref="Consumables.Meal"/>), bottles with gas, and the kits that do most.</summary>
-    private static bool TakeKit(Assignment a, MyCharacter character, MyTerminalBlock store)
+    /// (<see cref="Consumables.Meal"/>; under iSurvival drinks and food by turns, <see cref="Consumables.KitMeals"/>),
+    /// bottles with gas, and the kits that do most. Fetching for iSurvival's thirst or diet (<paramref name="need"/>),
+    /// it takes one thing that serves it first, whatever the kit holds.</summary>
+    private static bool TakeKit(Assignment a, MyCharacter character, MyTerminalBlock store, Need need = Need.Health)
     {
         var from = CrewInventory.InventoryOf(store);
         var to = character.GetInventory();
@@ -1118,6 +1201,19 @@ public partial class HiredHandsCrewActions
             return false;
         var taken = new Dictionary<MyDefinitionId, int>();
         string fuel = FuelOf(character).SubtypeName;
+        if (need == Need.Thirst || need == Need.Diet)
+        {
+            var effects = from.GetItems().Select(i => i.Content.GetId()).Where(id => IsKitItem(KitItem.Meal, id) && CrewInventory.Fits(to, id) > 0)
+                .Distinct().Select(EffectOf).ToList();
+            var v = ReadVitals(character);
+            var one = need == Need.Thirst ? Consumables.Drink(effects, Math.Max(0, v.Water)) : Consumables.DietMeal(effects, v);
+            if (one != null && MyDefinitionId.TryParse(one.Id, out var oneId) && CrewInventory.Move(from, to, oneId, 1) > 0)
+                taken[oneId] = 1;
+        }
+
+        var world = World(a);
+        var suit = Traits(character);
+        bool modMeals = SurvivalRules.Applies(Need.Thirst, world, suit) || SurvivalRules.Applies(Need.Diet, world, suit);
         foreach (var kind in Provisions.All)
         {
             int want = KitWanted(a, character, kind) - KitCount(to, kind, fuel);
@@ -1125,22 +1221,34 @@ public partial class HiredHandsCrewActions
             if (kind == KitItem.Meal)
             {
                 // The meal its owner eats whole when hungry: the biggest that fits the room left at the threshold.
-                var pick = Consumables.Meal(ids.Select(EffectOf), SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), 1, 0, false, true);
-                ids = ids.OrderByDescending(id => pick != null && id.ToString() == pick.Id).ToList();
+                var order = Consumables.KitMeals(ids.Select(EffectOf), SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent),
+                    SurvivalRules.Applies(Need.Food, world, suit), SurvivalRules.Applies(Need.Thirst, world, suit), SurvivalRules.Applies(Need.Diet, world, suit))
+                    .Select(e => e.Id).ToList();
+                ids = ids.OrderBy(id => order.IndexOf(id.ToString()) is var i && i >= 0 ? i : int.MaxValue).ToList();
             }
             else if (!KitKinds.IsBottle(kind))
             {
                 ids = ids.OrderByDescending(id => Consumables.Gain(EffectOf(id), Provisions.For(kind))).ToList();
             }
 
-            foreach (var id in ids)
+            // A kit of drinks and food (iSurvival) takes one at a time by turns, so it holds some of each.
+            bool byTurns = kind == KitItem.Meal && modMeals;
+            bool moved = true;
+            while (want > 0 && moved)
             {
-                if (want <= 0)
-                    break;
-                int n = CrewInventory.Move(from, to, id, Provisions.TopUp(want, 0, CrewInventory.Fits(to, id)));
-                want -= n;
-                if (n > 0)
-                    taken[id] = (taken.TryGetValue(id, out var t) ? t : 0) + n;
+                moved = false;
+                foreach (var id in ids)
+                {
+                    if (want <= 0)
+                        break;
+                    int n = CrewInventory.Move(from, to, id, byTurns ? Math.Min(1, CrewInventory.Fits(to, id)) : Provisions.TopUp(want, 0, CrewInventory.Fits(to, id)));
+                    want -= n;
+                    if (n > 0)
+                    {
+                        moved = true;
+                        taken[id] = (taken.TryGetValue(id, out var t) ? t : 0) + n;
+                    }
+                }
             }
         }
 

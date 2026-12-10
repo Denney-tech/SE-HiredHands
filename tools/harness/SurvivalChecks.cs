@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HiredHands.Core;
@@ -19,6 +20,7 @@ namespace HiredHands.Harness
             Kit();
             Duties();
             Wire();
+            ModNeeds();
         }
 
         private static SuitTraits Player()
@@ -30,7 +32,10 @@ namespace HiredHands.Harness
         {
             Check.Section("survival: which needs exist");
             var world = new SurvivalWorld();
-            Check.That(SurvivalRules.All.All(n => n == Need.Air || SurvivalRules.Applies(n, world, Player())), "a player suit in a survival world has all six");
+            Check.That(SurvivalRules.All.All(n => n == Need.Air || n == Need.Thirst || n == Need.Rest || n == Need.Diet || SurvivalRules.Applies(n, world, Player())),
+                "a player suit in a survival world has all six");
+            Check.That(!SurvivalRules.Applies(Need.Thirst, world, Player()) && !SurvivalRules.Applies(Need.Rest, world, Player()) && !SurvivalRules.Applies(Need.Diet, world, Player()),
+                "without iSurvival's stats: no thirst, rest or diet");
             var droid = new SuitTraits { HasFood = false, HasRadiation = false, UnlimitedEnergy = false };
             Check.That(!SurvivalRules.Applies(Need.Oxygen, world, droid) && !SurvivalRules.Applies(Need.Hydrogen, world, droid) && !SurvivalRules.Applies(Need.Food, world, droid),
                 "a droid without oxygen use, jetpack or food never needs them");
@@ -263,6 +268,77 @@ namespace HiredHands.Harness
             Check.That(ask.Kind == PluginMessageKind.VitalsRequest && ask.IdentityId == 5, "and the mod's request");
             var rows = TextCodec.Parse(RecordCodec.WriteAll(new[] { r }));
             Check.Equal(text, RecordCodec.Read(rows[0]).Vitals, "the record keeps the levels through standby");
+        }
+
+        /// <summary>iSurvival's needs (mod compatibility, 2026-12-09): thirst, rest and a diet of four food groups.</summary>
+        private static void ModNeeds()
+        {
+            Check.Section("survival: iSurvival's needs");
+            var world = new SurvivalWorld();
+            var body = new SuitTraits { UsesOxygen = true, HydrogenJetpack = true, HasFood = false, HasRadiation = true, HasWater = true, HasFatigue = true, HasDiet = true };
+            Check.That(SurvivalRules.Applies(Need.Thirst, world, body) && SurvivalRules.Applies(Need.Rest, world, body) && SurvivalRules.Applies(Need.Diet, world, body),
+                "a body with iSurvival's stats is thirsty, tired and hungry by group");
+            Check.That(!SurvivalRules.Applies(Need.Food, world, body), "its Food stat is gone, so vanilla food isn't a need");
+            Check.That(!SurvivalRules.Applies(Need.Thirst, new SurvivalWorld { ModNeeds = false }, body), "Survival/ModNeeds off: crew ignore them");
+
+            var s = Settings.Defaults().Survival;
+            Check.That(s.ModNeeds && s.ThirstPercent == 30 && s.RestPercent == 25 && s.DietPercent == 30, "defaults: on, 30% water, 25% rest, 30% diet");
+            Check.Equal(0.3, SurvivalRules.Threshold(Need.Thirst, s, 50), "thirst's threshold");
+            Check.That(SurvivalRules.Steps(Need.Thirst, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Eat, CareStep.Stores }), "thirst: drink, then the stores");
+            Check.That(SurvivalRules.Steps(Need.Diet, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Eat, CareStep.Stores }), "diet: eat, then the stores");
+            Check.That(SurvivalRules.Steps(Need.Rest, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Rest }), "tired: sleep in a bed or cryopod");
+            Check.That(SurvivalRules.Steps(Need.Rest, NeedLevel.Critical, true, false).Count == 0, "never in a fight");
+            Check.That(!SurvivalRules.Done(Need.Rest, 0.5, 0.25, CareStep.Rest) && SurvivalRules.Done(Need.Rest, SurvivalRules.RestedAt, 0.25, CareStep.Rest), "sleep until rested");
+            Check.That(SurvivalRules.SleepsIn("LargeBlockBed", false) && SurvivalRules.SleepsIn("Anything", true) && SurvivalRules.SleepsIn("SmallCryoPod", false),
+                "iSurvival's beds: cryopods and blocks named bed or cryo");
+            Check.That(!SurvivalRules.SleepsIn("LargeBlockCouch", false), "not a couch");
+            Check.Equal(SurvivalRules.ThirstyEvent, SurvivalRules.LowEvent(Need.Thirst), "thirsty on the radio");
+            Check.Equal(SurvivalRules.TiredEvent, SurvivalRules.LowEvent(Need.Rest), "tired on the radio");
+
+            var v = new Vitals { Health = 1, Water = 0.2, Fatigue = 0.8, Carbs = 0.5, Protein = 0.1, Vitamins = 0.6, Fats = 0.7, Stomach = 0.3 };
+            Check.Equal(0.1, v.Diet, "diet is the lowest group");
+            Check.Equal(0.2, v.Get(Need.Thirst), "thirst reads water");
+            var back = Vitals.Decode(v.Encode());
+            Check.That(back.Water == 0.2 && back.Fatigue == 0.8 && back.Protein == 0.1 && back.Fats == 0.7, "the mod's stats survive standby");
+            Check.That(Vitals.Decode(new Vitals { Health = 1 }.Encode()).Water == Vitals.None, "and stay absent without them");
+
+            var water = new ItemEffect { Id = "Water", Water = 0.5 };
+            var sip = new ItemEffect { Id = "Sip", Water = 0.1 };
+            var salty = new ItemEffect { Id = "Salty", Water = 0.3, Health = -0.1 };
+            Check.Equal("Water", Consumables.Drink(new[] { sip, water, salty }, 0.4).Id, "the drink that fills most without going over");
+            Check.Equal("Sip", Consumables.Drink(new[] { sip, water }, 0.8).Id, "nearly full: the smallest");
+            Check.That(Consumables.Drink(new[] { salty }, 0.1) == null, "nothing that hurts");
+            Check.Equal(0.5, Consumables.Gain(water, Need.Thirst), "a drink's gain");
+
+            var bread = new ItemEffect { Id = "Bread", Carbs = 0.3, Protein = 0.02 };
+            var jerky = new ItemEffect { Id = "Jerky", Protein = 0.3, Fats = 0.1 };
+            var lean = new ItemEffect { Id = "Lean", Protein = 0.3 };
+            Check.Equal("Jerky", Consumables.DietMeal(new[] { bread, jerky }, v).Id, "food for the lowest group (protein)");
+            Check.Equal("Lean", Consumables.DietMeal(new[] { jerky, lean }, v).Id, "the smaller of equals");
+            v.Stomach = SurvivalRules.StomachFull;
+            Check.That(Consumables.DietMeal(new[] { jerky }, v) == null, "nothing into a full stomach");
+
+            Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Carbs = 0.2, Protein = 0.1, Health = 0.05 }), "iSurvival's food is still a meal");
+            Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Water = 0.3, Health = 0.05 }), "and its water");
+            var modBody = new SuitTraits { HasWater = true, HasDiet = true };
+            Check.That(Provisions.Applies(KitItem.Meal, world, modBody) && !Provisions.Applies(KitItem.Meal, new SurvivalWorld { ModNeeds = false }, modBody),
+                "a kit keeps meals for iSurvival's needs too");
+            Check.That(!Provisions.Applies(KitItem.RadiationKit, world, modBody), "and nothing for needs it doesn't have");
+            var kit = Consumables.KitMeals(new[] { sip, water, salty, bread, jerky }, 0.3, false, true, true).Select(i => i.Id).ToList();
+            Check.Equal("Water,Jerky,Sip,Bread", string.Join(",", kit), "drinks and food by turns, the biggest first, nothing that hurts");
+            Check.Equal(0, Consumables.KitMeals(new[] { sip, bread }, 0.3, true, false, false).Count, "vanilla hunger: only what feeds");
+            Check.That(Math.Abs(new ItemEffect { Carbs = 0.1, Protein = 0.1, Vitamins = 0.1, Fats = 0.025 }.Feeds - 1) < 1e-9,
+                "130 of 400 points feed like a vanilla bar");
+
+            var a = CrewAssignment.From(new CrewRecord { Id = "i", Name = "Isa", Role = CrewRole.Chef, IdentityId = 6, State = CrewState.Deployed, GridId = 7, PostId = 8 },
+                Settings.Defaults(), Routine.Duty);
+            a.Survival.ModNeeds = false;
+            a.Survival.ThirstPercent = 40;
+            var m = PluginProtocol.Parse(PluginProtocol.Assign(a));
+            Check.That(!m.Assignment.Survival.ModNeeds && m.Assignment.Survival.ThirstPercent == 40 && m.Assignment.Survival.DietPercent == 30, "the assignment carries them");
+            var fields = PluginProtocol.Assign(a).TrimEnd('\n', '\r').Split('\t');
+            var old = PluginProtocol.Parse(string.Join("\t", fields.Take(69)) + "\n");
+            Check.That(old.Assignment.Survival.ModNeeds && old.Assignment.Survival.ThirstPercent == 30, "an older mod's assignment gets the defaults");
         }
     }
 }

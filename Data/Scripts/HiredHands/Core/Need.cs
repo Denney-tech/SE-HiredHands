@@ -14,6 +14,15 @@ namespace HiredHands.Core
 		/// <summary>The air around a body without a helmet (the definition's NeedsOxygen: the helmet starts open and
 		/// the suit's tank is never used). Its level is the air it breathes, not a stat.</summary>
 		Air,
+
+		/// <summary>iSurvival's Water (mod compatibility, 2026-12-09): crew drink.</summary>
+		Thirst,
+
+		/// <summary>iSurvival's Fatigue: crew sleep in a bed or cryopod, where it comes back.</summary>
+		Rest,
+
+		/// <summary>iSurvival's four food groups, by the lowest: crew eat for it.</summary>
+		Diet,
 	}
 
 	/// <summary>How badly a need wants seeing to.</summary>

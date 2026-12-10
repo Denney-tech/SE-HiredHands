@@ -129,8 +129,9 @@ public partial class HiredHandsCrewActions
             .OrderBy(p => Vector3D.DistanceSquared(medic.PositionComp.GetPosition(), p.Character.PositionComp.GetPosition())));
     }
 
-    /// <summary>Players and crew of the medic's faction or an allied one (Friends) within
-    /// <see cref="SquadRules.JobMeters"/> of the medic, on foot, on a grid or not; other mods' NPCs excepted.</summary>
+    /// <summary>Players, crew and other crew mods' bots of the medic's faction or an allied one (Friends) within
+    /// <see cref="SquadRules.JobMeters"/> of the medic, on foot, on a grid or not (mod compatibility: other mods' bots
+    /// are crewmates too).</summary>
     private static IEnumerable<(MyCharacter Character, long IdentityId)> AlliesNear(MyCharacter medic, long medicIdentity)
     {
         var sphere = new BoundingSphereD(medic.PositionComp.GetPosition(), SquadRules.JobMeters);
@@ -141,8 +142,6 @@ public partial class HiredHandsCrewActions
             long id = c.GetPlayerIdentityId();
             if (id == 0 || id == medicIdentity || MyIDModule.GetRelationPlayerPlayer(medicIdentity, id) != MyRelationsBetweenPlayers.Allies)
                 continue;
-            if (CrewRegistry.Get(id) == null && MySession.Static.Players.IdentityIsNpc(id))
-                continue; // another mod's NPC
             yield return (c, id);
         }
     }

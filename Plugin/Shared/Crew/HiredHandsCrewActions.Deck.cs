@@ -100,9 +100,10 @@ public partial class HiredHandsCrewActions
         UpdateGridRelativeNavTarget();
         var feet = character.PositionComp.GetPosition();
         var target = AiTargetBase.GetTargetPosition(feet);
-        if (GoalWithoutAir(target))
+        if (GoalWithoutAir(target) || GoalTooDeep(target))
         {
-            // No helmet, and no air there (Phase 16): the walk fails before it starts, so the tree tries something else.
+            // No helmet, and no air there (Phase 16), or deeper under water than its pressure allows: the walk fails
+            // before it starts, so the tree tries something else.
             Bot.Navigation.StopImmediate(true);
             return MyBehaviorTreeState.FAILURE;
         }

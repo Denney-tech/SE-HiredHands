@@ -9,6 +9,25 @@ namespace HiredHands.Core
 	/// </summary>
 	public static class PostRules
 	{
+		/// <summary>The words of a seat's character animation that make it a bed (mod compatibility, 2026-12-09): the
+		/// vanilla beds' Bed_Laying_Pose and Normal_Bed_Laying_Pose, and mods' lying poses.</summary>
+		private static readonly string[] LyingWords = { "Bed", "Laying", "Lying" };
+
+		/// <summary>Whether a seat's character animation lies the character down: such a seat is a bed, not a seat (every
+		/// vanilla bed is a cryo chamber; this catches a mod's bed built as a plain cockpit).</summary>
+		public static bool IsLyingPose(string animation)
+		{
+			if (string.IsNullOrEmpty(animation))
+				return false;
+			foreach (string w in LyingWords)
+			{
+				if (animation.IndexOf(w, System.StringComparison.OrdinalIgnoreCase) >= 0)
+					return true;
+			}
+
+			return false;
+		}
+
 		public static bool MayPost(CrewRole role, PostKind kind)
 		{
 			if (kind == PostKind.None || kind == PostKind.Bed)

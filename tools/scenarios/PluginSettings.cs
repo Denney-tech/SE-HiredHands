@@ -42,14 +42,34 @@ namespace HiredHands.Scenarios
             return null;
         }
 
-        /// <summary>A public static property of a plugin type, or null.</summary>
+        /// <summary>Calls a static method of a plugin type (public or internal) with arguments; its result, or null when
+        /// it isn't there.</summary>
+        public static object CallWith(string typeName, string method, params object[] args)
+        {
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (assembly.GetName().Name != "HiredHandsPlugin")
+                    continue;
+                foreach (var m in assembly.GetType(typeName)?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) ?? new MethodInfo[0])
+                {
+                    if (m.Name == method && m.GetParameters().Length == args.Length)
+                        return m.Invoke(null, args);
+                }
+
+                return null;
+            }
+
+            return null;
+        }
+
+        /// <summary>A static property of a plugin type (public or internal), or null.</summary>
         public static object Get(string typeName, string property)
         {
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 if (assembly.GetName().Name != "HiredHandsPlugin")
                     continue;
-                return assembly.GetType(typeName)?.GetProperty(property, BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+                return assembly.GetType(typeName)?.GetProperty(property, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
             }
 
             return null;

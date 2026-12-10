@@ -89,7 +89,8 @@ namespace HiredHands.Core
 				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute)
 				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade).Add(a.Settled)
 				.Add(a.Survival.AirPercent)
-				.Add(a.Treats);
+				.Add(a.Treats).Add(a.KitchenBlocks)
+				.Add(a.Survival.ModNeeds).Add(a.Survival.ThirstPercent).Add(a.Survival.RestPercent).Add(a.Survival.DietPercent);
 			return sb.ToString();
 		}
 
@@ -277,6 +278,16 @@ namespace HiredHands.Core
 					}
 
 					a.Treats = TextCodec.Field(row, 67);
+					a.KitchenBlocks = TextCodec.Field(row, 68);
+					if (row.Length > 72)
+					{
+						// iSurvival's needs (mod compatibility, 2026-12-09); an older mod's assignment keeps the defaults.
+						a.Survival.ModNeeds = TextCodec.ReadBool(row, 69);
+						a.Survival.ThirstPercent = TextCodec.ReadInt(row, 70);
+						a.Survival.RestPercent = TextCodec.ReadInt(row, 71);
+						a.Survival.DietPercent = TextCodec.ReadInt(row, 72);
+						a.Survival.Validate(null);
+					}
 
 					if (a.IdentityId == 0)
 						return result;

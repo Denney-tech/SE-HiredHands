@@ -314,7 +314,8 @@ namespace HiredHands.Game.Server
 			m_spawnCooldown[kit.EntityId] = m_tick + SpawnCooldownTicks;
 			var ch = characterId != 0 ? MyAPIGateway.Entities.GetEntityById(characterId) as IMyCharacter : null;
 			if (ch == null)
-				return "The game would not spawn " + r.Name + " (bot limit reached). Details are in SpaceEngineers.log.";
+				return Refusal(r, faction, null);
+			ForgetRefusals(r);
 
 			CheckModel(r, ch, model);
 			long botIdentity = IdentityOf(ch);

@@ -163,6 +163,9 @@ namespace HiredHands.Core
 		/// <summary>The treats' subtypes, ","-separated (appended field; empty: <see cref="Morale.DefaultTreats"/>).</summary>
 		public string Treats = string.Empty;
 
+		/// <summary>Settings.xml KitchenBlocks, ","-separated (appended field; <see cref="RoutineRules.IsKitchen(string, string)"/>).</summary>
+		public string KitchenBlocks = string.Empty;
+
 		public bool InEscort
 		{
 			get { return VipIdentityId != 0; }

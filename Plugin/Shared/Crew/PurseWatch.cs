@@ -137,12 +137,12 @@ public static class PurseWatch
     private static List<(List<MyDefinitionId> Ids, int Amount, long Budget)> Wants(Assignment a, MyCharacter body, MyCubeGrid home, MyInventory pack, long purse)
     {
         var wants = new List<(List<MyDefinitionId>, int, long)>();
-        var world = HiredHandsCrewActions.World();
+        var world = HiredHandsCrewActions.World(a);
         var traits = HiredHandsCrewActions.Traits(body);
         var stores = home == null ? new List<MyInventory>() : CrewInventory.Sources(home, a.IdentityId).Select(CrewInventory.InventoryOf).Where(i => i != null).ToList();
         foreach (var kind in Provisions.All)
         {
-            int wanted = Provisions.Wanted(kind, a.Kit, a.Role, SurvivalRules.Applies(Provisions.For(kind), world, traits));
+            int wanted = Provisions.Wanted(kind, a.Kit, a.Role, Provisions.Applies(kind, world, traits));
             int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind, traits.FuelGas);
             if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind, traits.FuelGas) > 0))
                 continue;
@@ -174,7 +174,7 @@ public static class PurseWatch
             .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
             .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats))
             .OrderByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold))
-            .ThenByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold) ? x.Effect.Food : -x.Effect.Food)
+            .ThenByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold) ? x.Effect.Feeds : -x.Effect.Feeds)
             .Select(x => x.Id)
             .ToList();
     }

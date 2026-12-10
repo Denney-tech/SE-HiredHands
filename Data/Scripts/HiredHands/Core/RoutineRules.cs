@@ -34,8 +34,27 @@ namespace HiredHands.Core
 		/// <summary>Whether a block subtype is kitchen-type: a vanilla one, or any whose name says Kitchen (mods).</summary>
 		public static bool IsKitchen(string subtype)
 		{
-			return !string.IsNullOrEmpty(subtype)
-				&& (Kitchens.Contains(subtype) || subtype.IndexOf("Kitchen", StringComparison.OrdinalIgnoreCase) >= 0);
+			return IsKitchen(subtype, null);
+		}
+
+		/// <summary>Whether a block subtype is kitchen-type: a vanilla one, any whose name says Kitchen, or one of
+		/// Settings.xml's KitchenBlocks (<paramref name="extra"/>: ","-separated, for mods' odd names). An assembler that
+		/// makes meals is a kitchen whatever its name; the game side checks that.</summary>
+		public static bool IsKitchen(string subtype, string extra)
+		{
+			if (string.IsNullOrEmpty(subtype))
+				return false;
+			if (Kitchens.Contains(subtype) || subtype.IndexOf("Kitchen", StringComparison.OrdinalIgnoreCase) >= 0)
+				return true;
+			if (string.IsNullOrEmpty(extra))
+				return false;
+			foreach (string s in extra.Split(','))
+			{
+				if (string.Equals(s.Trim(), subtype, StringComparison.OrdinalIgnoreCase))
+					return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>When the next idle emote is due: <paramref name="random01"/> (0 to 1) picks within the interval.</summary>

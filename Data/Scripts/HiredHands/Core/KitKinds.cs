@@ -40,7 +40,7 @@ namespace HiredHands.Core
 				best = radiation;
 			}
 
-			if (e.Food > 0 && best < Dominance * e.Food)
+			if (e.Feeds > 0 && best < Dominance * e.Feeds)
 				return KitItem.Meal;
 			return best > 0 ? kit : (KitItem?)null;
 		}

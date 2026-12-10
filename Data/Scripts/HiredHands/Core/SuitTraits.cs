@@ -17,5 +17,10 @@ namespace HiredHands.Core
 		/// <summary>No helmet: the body breathes the air around it (<see cref="Need.Air"/>), and its suit's oxygen
 		/// tank is never used.</summary>
 		public bool Breathes;
+
+		/// <summary>iSurvival's stats on the body (mod compatibility): Water, Fatigue, and the four food groups.</summary>
+		public bool HasWater;
+		public bool HasFatigue;
+		public bool HasDiet;
 	}
 }

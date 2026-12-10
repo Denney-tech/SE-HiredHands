@@ -85,6 +85,7 @@ public static class ModLink
         KitItems.Clear();
         CrewTools.Clear();
         FieldVoxels.Clear();
+        ModNeedsWatch.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
         DoorControls.Clear();

@@ -91,6 +91,11 @@ namespace HiredHands.Core
 		[XmlArrayItem("Subtype")]
 		public List<string> Treats = new List<string>();
 
+		/// <summary>Block subtypes that are kitchens though their names don't say so (mod compatibility). Usually empty:
+		/// a block named Kitchen and an assembler that makes meals are kitchens already.</summary>
+		[XmlArrayItem("Subtype")]
+		public List<string> KitchenBlocks = new List<string>();
+
 		/// <summary>The roles and their tiers. Empty until <see cref="Validate"/> fills in the defaults, because the
 		/// serializer adds to a list it finds filled.</summary>
 		[XmlArrayItem("Role")]
@@ -136,6 +141,7 @@ namespace HiredHands.Core
 			SkinModels = Names(SkinModels);
 			FemaleModels = Names(FemaleModels ?? new List<string>());
 			Treats = Names(Treats);
+			KitchenBlocks = Names(KitchenBlocks);
 			if (Treats.Count == 0)
 				Treats = new List<string>(Morale.DefaultTreats);
 			if (SkinModels.Count == 0)

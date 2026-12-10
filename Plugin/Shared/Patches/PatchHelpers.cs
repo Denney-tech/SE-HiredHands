@@ -62,6 +62,9 @@ public static class PatchHelpers
         // classes requiring one-time configuration (no world is loaded yet)
         // For example:
         //MyPatch.Configure();
+        Crew.OtherCrews.Init();
+        Crew.WaterLink.Init();
+        Sandbox.Game.World.MySession.OnLoading += Crew.CrewStats.FollowPlayer;
     }
 
     // Called on every update

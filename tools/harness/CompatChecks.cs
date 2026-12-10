@@ -12,6 +12,75 @@ namespace HiredHands.Harness
             Tools();
             Ores();
             Treats();
+            Blocks();
+            OtherCrews();
+            Refusals();
+            NeedsPost();
+            Water();
+        }
+
+        private static void Water()
+        {
+            Check.Section("compat: Water Mod's depth");
+            Check.That(System.Math.Abs(WaterRules.Pressure(100, 9.81) - 981) < 1e-9, "100 m down in 1 g: 981 kPa");
+            Check.That(WaterRules.Pressure(-3, 9.81) == 0, "nothing above the surface");
+            Check.That(!WaterRules.TooDeep(200, 9.81) && WaterRules.TooDeep(250, 9.81), "a walk stops short of the crushing depth (about 240 m in 1 g)");
+            Check.That(!WaterRules.TooDeep(1000, 0.5), "lighter gravity, deeper water");
+        }
+
+        private static void NeedsPost()
+        {
+            Check.Section("compat: iSurvival's NEEDS list");
+            Check.Equal("PEPCONEEDS1|HiredHands|1|5,6", string.Join(";", ModNeedsPost.Messages(new long[] { 5, 6 }, 0)), "one post for a few bodies");
+            var many = new List<long>();
+            for (long i = 1; i <= 70; i++)
+                many.Add(i);
+            var posts = ModNeedsPost.Messages(many, 0);
+            Check.That(posts.Count == 2 && posts[1].StartsWith("PEPCONEEDS1|HiredHands2|1|65,") && posts[0].Split('|')[3].Split(',').Length == 64,
+                "64 ids a post, a second source for the rest");
+            Check.Equal("PEPCONEEDS1|HiredHands|1|;PEPCONEEDS1|HiredHands2|1|", string.Join(";", ModNeedsPost.Messages(new long[0], 2)),
+                "sources no longer needed are emptied");
+            Check.Equal(2, ModNeedsPost.Posts(70), "and counted");
+        }
+
+        private static void Refusals()
+        {
+            Check.Section("compat: why a spawn was refused");
+            string limit = SpawnRefusal.Why("Ann", 32, 32, 20, "LCRW");
+            Check.That(limit.Contains("bot limit (32)") && limit.Contains("20 of them belong to other mods"), "the bot limit first, with other mods' share");
+            Check.That(SpawnRefusal.Why("Ann", 10, 32, 0, "LCRW").Contains("another crew's squad (LCRW)"), "else another crew on the grid");
+            Check.That(SpawnRefusal.Why("Ann", 10, 32, 0, null).Contains("SpaceEngineers.log"), "else the game's log");
+        }
+
+        private static void OtherCrews()
+        {
+            Check.Section("compat: other crew mods' bots");
+            Check.That(OtherCrewRules.Classify(false, true, false, false, null, null) == OtherCrew.None, "a player is a player");
+            Check.That(OtherCrewRules.Classify(true, false, false, false, null, null) == OtherCrew.None, "ours are ours");
+            Check.That(OtherCrewRules.Classify(false, false, true, false, "Shadow", "") == OtherCrew.ControllableCrew, "Controllable Crew by its mark");
+            Check.That(OtherCrewRules.Classify(false, false, false, true, "X", "") == OtherCrew.AiEnabled
+                && OtherCrewRules.Classify(false, false, false, false, "[AE]", "AiEnabled NPC Faction") == OtherCrew.AiEnabled, "AiEnabled by its API or faction");
+            Check.That(OtherCrewRules.Classify(false, false, false, false, "Crew of Rangers", "") == OtherCrew.LivingCrews
+                && OtherCrewRules.Classify(false, false, false, false, "Mine", "Our people (Living Crews)") == OtherCrew.LivingCrews, "Living Crews by its faction");
+            Check.That(OtherCrewRules.Classify(false, false, false, false, "SPRT", "Space pirates") == OtherCrew.Bot, "any other bot");
+            Check.That(OtherCrewRules.GreetEvent(OtherCrew.AiEnabled) == "othercrew-ae" && OtherCrewRules.GreetEvent(OtherCrew.None) == string.Empty, "a greeting event per mod");
+            Check.That(OtherCrewRules.Allied(false, true) && !OtherCrewRules.Allied(false, false), "allied: our faction or a friendly one");
+        }
+
+        private static void Blocks()
+        {
+            Check.Section("compat: beds and kitchens from their definitions");
+            Check.That(PostRules.IsLyingPose("Bed_Laying_Pose") && PostRules.IsLyingPose("Normal_Bed_Laying_Pose") && PostRules.IsLyingPose("ModBunk_Lying"),
+                "the vanilla beds' poses and a mod's lying pose");
+            Check.That(!PostRules.IsLyingPose("passengerseat_small") && !PostRules.IsLyingPose("Table_Sitting_Pose") && !PostRules.IsLyingPose(null),
+                "seats aren't beds");
+            Check.That(RoutineRules.IsKitchen("LargeBlockKitchen", null) && RoutineRules.IsKitchen("ModKitchenCounter", null), "by name, as before");
+            Check.That(!RoutineRules.IsKitchen("LargeGridMacrowave", null) && RoutineRules.IsKitchen("largegridmacrowave", "Grill, LargeGridMacrowave"),
+                "an odd name counts once Settings.xml names it");
+            var s = new Settings { KitchenBlocks = new List<string> { " Grill " } };
+            s.Validate(new List<string>());
+            var a = CrewAssignment.From(new CrewRecord { Id = "k", Name = "Kai", IdentityId = 10, State = CrewState.Deployed, GridId = 7, PostId = 8 }, s, Routine.Duty);
+            Check.That(RoutineRules.IsKitchen("Grill", PluginProtocol.Parse(PluginProtocol.Assign(a)).Assignment.KitchenBlocks), "the plugin gets KitchenBlocks");
         }
 
         private static void Treats()

@@ -256,6 +256,28 @@ Plan:
   - Log it, and tell admins once that crew aren't supported under it.
   - README note. No code works around it.
 - **iSurvival:** crew join by default (user).
+- **Built 2026-12-09/10, groups 3-5, with these changes to the plan:**
+  - **Who is a player:** "has a Steam id" counted bots too, since a bot's player id carries the server's Steam id
+    with a serial above 0. A player is serial 0 (`OtherCrews.IsPlayer`).
+  - **Allies:** between a player faction and an NPC faction the game reckons each person's own reputation with the
+    NPC faction (`MyIDModule.GetRelationPlayerPlayer`), not faction to faction. The medic uses the game's relation as
+    it is; the scenario gives the crew member that standing.
+  - **AiEnabled spawns no bots on a server without players** (its update loop returns), so its own bots and the
+    wave-back go on "Untested". The scenario uses a vanilla bot in a friendly NPC faction.
+  - **iSurvival's food:** its groups are shares of a 400-point bar and a vanilla food bar is 130 of them, so
+    `ItemEffect.Feeds` scales the groups by 400/130 and its foods stay meals. Vanilla meal choice counts only the Food
+    stat.
+  - **iSurvival's beds:** it mends Fatigue in a cryopod or a block whose subtype names a bed or cryo
+    (`SurvivalRules.SleepsIn`), so a cockpit bed counts for Rest only when so named.
+  - **Other bots:** the game's `MyCharacter.IsBot` is false for a bot from `SpawnBot` (its identity isn't an NPC
+    identity), so `OtherCrews.AlliedNear` doesn't use it: a character that isn't a player and isn't ours is a bot.
+  - **The NEEDS list is the plugin's** (`ModNeedsWatch`), not the mod's: the plugin feeds the crew and knows every
+    assigned body.
+  - **No drinks under iSurvival alone:** it turns food into its four groups and adds no Water item; no current mod
+    adds one. Drinking is harness-checked and on "Untested"; the scenario checks "thirsty" without a drink.
+  - **Water Mod:** no "surface or go ashore" walk. A helmetless crew member under water with no air block in reach
+    stands by, which takes it out of the water. Its crush depth (`GetCrushDepth`) is a stub that returns 0, so the
+    plugin works the pressure out from depth and gravity (`WaterRules`).
 
 ## Other crew mods (research, 2026-12-09, from their Workshop pages and code)
 

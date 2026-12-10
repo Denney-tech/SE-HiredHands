@@ -31,6 +31,8 @@ public partial class HiredHandsCrewActions
     /// <summary>The most runs a chef carries the ingredients for at a time.</summary>
     private const int MaxCarriedRuns = 5;
 
+    private static readonly Dictionary<MyDefinitionId, bool> s_cooksMeals = new();
+
     private static List<Recipe> s_recipes;
 
     private static Dictionary<string, MyBlueprintDefinitionBase> s_recipeBlueprints;
@@ -372,6 +374,21 @@ public partial class HiredHandsCrewActions
         s_recipeBlueprints = blueprints;
         s_recipes = recipes;
         return recipes;
+    }
+
+    /// <summary>Whether a block definition is an assembler whose blueprint classes make a meal (<see cref="Recipes"/>).</summary>
+    internal static bool CooksMeals(MyCubeBlockDefinition definition)
+    {
+        if (definition is not MyAssemblerDefinition assembler || assembler.BlueprintClasses == null)
+            return false;
+        if (!s_cooksMeals.TryGetValue(definition.Id, out var cooks))
+        {
+            Recipes();
+            cooks = assembler.BlueprintClasses.SelectMany(c => c).Any(b => b != null && s_recipeBlueprints.ContainsKey(b.Id.ToString()));
+            s_cooksMeals[definition.Id] = cooks;
+        }
+
+        return cooks;
     }
 
     /// <summary>The blueprint a recipe was read from.</summary>

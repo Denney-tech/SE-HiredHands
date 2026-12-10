@@ -1096,6 +1096,48 @@ Engine facts: `.claude/docs/helmetless-research.md`.
   `HelmetlessCrewSkipsEmptySeat` (a pressurized seat with an empty tank in a room with air), `CrewCyclesButtonDoor`
   (`tools/scenarios/AirScenarios.cs`), and `CrewWearsSkins`'s helmetless hire posted in vacuum.
 
+## Mod compatibility (mod and plugin; user decisions 2026-12-09)
+
+Other mods' bots, items, blocks and survival rules work with the crew as the game's own do. Plan and research:
+`.claude/docs/mod-compat-plan.md`. Each group's scenario loads the real Workshop mods in a pass of its own
+(`Run-Scenarios.ps1`), and passes with a note when they are missing.
+
+- **Other mods' bot definitions:** a tier whose `BotSubtype` names one spawns the model the mod rolled: the plugin
+  answers `SpawnModel` and patches `MyAgentDefinition.GetBotModel`, so bands, helmets and looks are checked as for
+  ours. A helmetless body short of air with nowhere to breathe and nothing to seal goes on standby
+  (`no-air-standby`) and comes back like a Reserve waiting for air.
+- **Items by what they do** (`Core/KitKinds`): an item's kit kind is its main benefit, but food stays food unless
+  another benefit is 3 times its food (`Dominance`). Bottles go by the gas they hold, and the jetpack's fuel gas is
+  read from the suit. Tools, ores and treats come from the loaded definitions (`ToolChoice`, `FieldRules`,
+  Settings `<Treats>`).
+- **Blocks by what they do:** a kitchen is a block named for one (plus Settings `<KitchenBlocks>`) or an assembler
+  that makes meals. A bed is a cryo chamber or a cockpit with a lying pose. Irrigation is a gas generator that makes
+  water.
+- **Other crew mods** (`Core/OtherCrewRules`, plugin `OtherCrews`): Living Crews, Controllable Crew and AiEnabled
+  bots, and any other bot that isn't ours, are crewmates when the game calls them allies:
+  - the medic treats them and the quartermaster supplies them;
+  - the routine greets them with a one-sided line per mod (`othercrew-*`), never as players (a player is serial 0 of
+    a Steam id);
+  - an allied AiEnabled bot waves back through AiEnabled's API (`Perform`).
+  - A spawn the game refuses (the shared bot limit, another faction's squad on the grid) tells the owner once why.
+  - The hire contract hook is checked every minute and chained if another mod replaced it.
+- **iSurvival** (3362875472, through its NEEDS channel only):
+  - Crew stats follow the player's: `HH_Survival150/200` are rebuilt from `Default_Astronaut` after every mod loads.
+  - While Settings `Survival/ModNeeds` is on (default), the plugin, which feeds them, lists every crew body every 5 s
+    so iSurvival drains them as players.
+  - New needs: Thirst (Water, 30%), Diet (the lowest food group, 30%) and Rest (Fatigue, 25%; sleep to 90%).
+    - They drink and eat what they carry: the drink that fills most without going over, food for the lowest group,
+      never into a full stomach.
+    - Otherwise they fetch from the stores, and sleep in a bed iSurvival counts (a cryopod, or a block named bed or
+      cryo).
+  - Kits, quartermasters and brokers carry drinks and food by turns. Radio: `thirsty`, `tired`.
+- **Water Mod** (2200451495, its API on channel 50271):
+  - A head under water has no air: helmetless crew don't walk in, and spawns and teleports need air.
+  - No walk goes deeper than 80% of its crushing pressure.
+  - A helmetless crew member caught under water with no air in reach stands by.
+- **Daily Needs Survival Kit** (1608841667): not supported (its needs are per Steam id, so every bot shares one). The
+  mod logs it and tells admins once.
+
 ## Controls on Rich HUD (mod; user decisions 2026-12-06)
 
 Chat commands and Ctrl+Alt keys still work; these controls are the easier way. They are drawn with DarkHelmet's Rich
@@ -1420,6 +1462,15 @@ The user does all in-game testing. These gates run instead:
 
 **Untested in game.** A player in game is the first to see these:
 
+- mod compatibility (2026-12-09), none of which a current Workshop mod lets a scenario show: another mod's bot
+  definition that rolls a helmetless model; AiEnabled's own bots (it spawns none on a server without players), its
+  wave-back, and recognising them by its API; Living Crews residents and Controllable Crew bots as patients and in
+  greetings; a cockpit-type bed with a lying pose; modded medkits, powerkits and bottles of another gas; the hire hook
+  chained after another mod replaces it; spawns refused for the bot limit or another faction's squad;
+- iSurvival with real players and over days: drinking (iSurvival adds no drink, and no current mod adds one with a
+  Water effect), its drain on crew at rate 1, thirst and starving damage, brokers and
+  quartermasters carrying drinks, and a stomach filling up; Water Mod with walks along real shores, swimming,
+  helmeted crew in shallow water, the crushing depth on real planets, and spawn points by the water.
 - offer titles and descriptions with roles and tiers in the Contracts screen, and the role refusals at accept time;
 - the role radio lines from real crew (the scenarios send their own assignments, so no roster member reports), the
   speaker's gender from a modded character's definition, and the listener's gender from a real player;

@@ -85,6 +85,7 @@ namespace HiredHands.Core
 				Balance = settings.Wages ? r.Balance : 0,
 				Upgrade = settings.Wages ? Upgrade(r, settings) : string.Empty,
 				Treats = Morale.JoinTreats(settings.Treats),
+				KitchenBlocks = settings.KitchenBlocks == null ? string.Empty : string.Join(",", settings.KitchenBlocks),
 			};
 		}
 

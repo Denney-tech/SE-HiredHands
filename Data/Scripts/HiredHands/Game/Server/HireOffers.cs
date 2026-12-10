@@ -28,6 +28,12 @@ namespace HiredHands.Game.Server
 		private Func<long, long, MyActivationCustomResults> m_canActivate;
 		private bool m_started;
 
+		/// <summary>Set while our hook runs, so a chain that leads back to it ends instead of looping.</summary>
+		private bool m_inCanActivate;
+
+		/// <summary>Whether another mod's replacing our hook was logged.</summary>
+		private bool m_toldReplaced;
+
 		public HireOffers(ServerCore server)
 		{
 			m_server = server;
@@ -72,6 +78,22 @@ namespace HiredHands.Game.Server
 			cs.CustomActivateContract -= OnActivate;
 			if (cs.CustomCanActivateContract == m_canActivate)
 				cs.CustomCanActivateContract = m_previousCanActivate;
+		}
+
+		/// <summary>
+		/// Puts our contract hook back if another mod replaced it (mod compatibility, 2026-12-09), keeping theirs as the
+		/// one ours hands other contracts to, so both work. Logged once. Runs every minute.
+		/// </summary>
+		public void GuardHook()
+		{
+			var cs = m_started ? MyAPIGateway.ContractSystem : null;
+			if (cs == null || cs.CustomCanActivateContract == m_canActivate)
+				return;
+			m_previousCanActivate = cs.CustomCanActivateContract;
+			cs.CustomCanActivateContract = m_canActivate;
+			if (!m_toldReplaced)
+				Log.Info("Another mod replaced the hire contract hook; Hired Hands put its own back and hands other contracts to theirs.");
+			m_toldReplaced = true;
 		}
 
 		/// <summary>Hires accepted since the last tick: finish the contract, charge the fee, add the crew member.</summary>
@@ -211,6 +233,9 @@ namespace HiredHands.Game.Server
 
 		private MyActivationCustomResults CanActivate(long contractId, long identityId)
 		{
+			if (m_inCanActivate)
+				return MyActivationCustomResults.Success; // another mod's hook chained back to ours: the contract isn't ours
+			m_inCanActivate = true;
 			try
 			{
 				if (!IsOurs(contractId))
@@ -225,6 +250,10 @@ namespace HiredHands.Game.Server
 			{
 				Log.Error("CanActivate", e);
 				return MyActivationCustomResults.Error_General;
+			}
+			finally
+			{
+				m_inCanActivate = false;
 			}
 		}
 
