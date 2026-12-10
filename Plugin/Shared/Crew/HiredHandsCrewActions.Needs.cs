@@ -64,10 +64,6 @@ public partial class HiredHandsCrewActions
     private static readonly MethodInfo ConsumeImplementation =
         typeof(MyInventory).GetMethod("InventoryConsumeItem_Implementation", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    private static readonly MyDefinitionId OxygenBottle = new(typeof(MyObjectBuilder_OxygenContainerObject), "OxygenBottle");
-
-    private static readonly MyDefinitionId HydrogenBottle = new(typeof(MyObjectBuilder_GasContainerObject), "HydrogenBottle");
-
     /// <summary>The body the record's levels were given to.</summary>
     private long m_vitalsBody;
 
@@ -263,7 +259,7 @@ public partial class HiredHandsCrewActions
         var name = MyDefinitionManager.Static.GetPhysicalItemDefinition(id)?.DisplayNameText ?? id.SubtypeName;
         ModLink.SendEvent(a.IdentityId, item.IsFood ? "ate" : "used", name);
         if (item.IsFood)
-            ModLink.SendEvent(a.IdentityId, "meal", Morale.IsTreat(id.SubtypeName) ? "treat" : IsCooked(id) ? "cooked" : "ration");
+            ModLink.SendEvent(a.IdentityId, "meal", Morale.IsTreat(id.SubtypeName, a.Treats) ? "treat" : IsCooked(id) ? "cooked" : "ration");
         return true;
     }
 
@@ -371,17 +367,25 @@ public partial class HiredHandsCrewActions
     internal static SuitTraits Traits(MyCharacter c)
     {
         var d = c.Definition;
-        var fuel = d?.Jetpack?.ThrustProperties?.FuelConverter;
+        var fuel = FuelOf(c);
         return new SuitTraits
         {
             UsesOxygen = d != null && d.OxygenConsumption > 0 && c.OxygenComponent?.ContainsGasStorage(MyCharacterOxygenComponent.OxygenId) == true,
-            HydrogenJetpack = fuel != null && ((MyDefinitionId)fuel.FuelId) == MyCharacterOxygenComponent.HydrogenId
-                && c.OxygenComponent?.ContainsGasStorage(MyCharacterOxygenComponent.HydrogenId) == true,
+            HydrogenJetpack = d?.Jetpack?.ThrustProperties?.FuelConverter != null && c.OxygenComponent?.ContainsGasStorage(fuel) == true,
+            FuelGas = fuel.SubtypeName,
             HasFood = c.StatComp?.TryGetStat(FoodStat, out _) == true,
             HasRadiation = c.StatComp?.TryGetStat(RadiationStat, out _) == true,
             UnlimitedEnergy = d == null || d.UnlimitedSuitEnergy || c.SuitBattery == null,
             Breathes = c.OxygenComponent?.NeedsOxygenFromSuit == true,
         };
+    }
+
+    /// <summary>The gas a body's jetpack burns: hydrogen, unless another mod's suit names another gas
+    /// (<see cref="Need.Hydrogen"/> is that fuel).</summary>
+    internal static MyDefinitionId FuelOf(MyCharacter c)
+    {
+        var fuel = c?.Definition?.Jetpack?.ThrustProperties?.FuelConverter;
+        return fuel != null && ((MyDefinitionId)fuel.FuelId).TypeId == typeof(VRage.Game.ObjectBuilders.Definitions.MyObjectBuilder_GasProperties) ? (MyDefinitionId)fuel.FuelId : MyCharacterOxygenComponent.HydrogenId;
     }
 
     /// <summary>The body's levels as shares; <see cref="Vitals.None"/> for what it lacks.</summary>
@@ -393,7 +397,7 @@ public partial class HiredHandsCrewActions
             Health = c.StatComp?.Health != null ? c.StatComp.HealthRatio : Vitals.None,
             Energy = suit.UnlimitedEnergy ? Vitals.None : c.SuitEnergyLevel,
             Oxygen = suit.UsesOxygen ? c.OxygenComponent.GetGasFillLevel(MyCharacterOxygenComponent.OxygenId) : Vitals.None,
-            Hydrogen = suit.HydrogenJetpack ? c.OxygenComponent.GetGasFillLevel(MyCharacterOxygenComponent.HydrogenId) : Vitals.None,
+            Hydrogen = suit.HydrogenJetpack ? c.OxygenComponent.GetGasFillLevel(FuelOf(c)) : Vitals.None,
             Food = Share(c, FoodStat),
             Radiation = Share(c, RadiationStat),
             Immunity = Share(c, ImmunityStat),
@@ -422,7 +426,7 @@ public partial class HiredHandsCrewActions
 
         if (v.Hydrogen >= 0 && suit.HydrogenJetpack)
         {
-            var id = MyCharacterOxygenComponent.HydrogenId;
+            var id = FuelOf(c);
             c.OxygenComponent.UpdateStoredGasLevel(ref id, (float)v.Hydrogen);
         }
     }
@@ -478,32 +482,17 @@ public partial class HiredHandsCrewActions
             : inventory.GetItems().Select(i => i.Content.GetId()).Where(id => id.TypeId == typeof(MyObjectBuilder_ConsumableItem)).Distinct().Select(EffectOf).ToList();
     }
 
-    /// <summary>Whether an item is one of a kit's kind: a meal is any food, the kits go by what they do, bottles by
-    /// their gas (and must hold some).</summary>
-    internal static bool IsKitItem(KitItem kind, MyDefinitionId id)
+    /// <summary>Whether an item is one of a kit's kind (<see cref="KitItems"/>): a meal is food that doesn't hurt, the
+    /// kits go by what they do most, bottles by their gas (the fuel bottle by <paramref name="fuelGas"/>).</summary>
+    internal static bool IsKitItem(KitItem kind, MyDefinitionId id, string fuelGas = null)
     {
-        switch (kind)
-        {
-            case KitItem.OxygenBottle: return id == OxygenBottle;
-            case KitItem.HydrogenBottle: return id == HydrogenBottle;
-        }
-
-        if (id.TypeId != typeof(MyObjectBuilder_ConsumableItem))
-            return false;
-        var e = EffectOf(id);
-        switch (kind)
-        {
-            case KitItem.Meal: return e.IsFood && !e.Hurts;
-            case KitItem.Medkit: return !e.IsFood && e.Health > 0;
-            case KitItem.Powerkit: return !e.IsFood && e.Energy > 0;
-            default: return !e.IsFood && e.Radiation < 0;
-        }
+        return KitItems.Is(kind, id, fuelGas);
     }
 
     /// <summary>How many of a kit's kind an inventory holds.</summary>
-    internal static int KitCount(MyInventory inventory, KitItem kind)
+    internal static int KitCount(MyInventory inventory, KitItem kind, string fuelGas = null)
     {
-        return inventory.GetItems().Where(i => IsKitItem(kind, i.Content.GetId())).Sum(i => (int)i.Amount);
+        return inventory.GetItems().Where(i => IsKitItem(kind, i.Content.GetId(), fuelGas)).Sum(i => (int)i.Amount);
     }
 
     /// <summary>How many of each kind this crew member should keep (none where the need doesn't apply).</summary>
@@ -525,13 +514,14 @@ public partial class HiredHandsCrewActions
     {
         var inventory = person.GetInventory();
         var levels = LevelsOf(crew, person);
+        string fuel = FuelOf(person).SubtypeName;
         foreach (var kind in Provisions.All)
         {
-            if (!levels.TryGetValue(Provisions.For(kind), out var level) || level == NeedLevel.Ok || KitCount(inventory, kind) > 0
-                || items.Any(kv => IsKitItem(kind, kv.Key)))
+            if (!levels.TryGetValue(Provisions.For(kind), out var level) || level == NeedLevel.Ok || KitCount(inventory, kind, fuel) > 0
+                || items.Any(kv => IsKitItem(kind, kv.Key, fuel)))
                 continue;
             int want = KitWanted(crew, person, kind);
-            var ids = offered.Where(id => IsKitItem(kind, id)).ToList();
+            var ids = offered.Where(id => IsKitItem(kind, id, fuel)).ToList();
             if (want <= 0 || ids.Count == 0)
                 continue;
             MyDefinitionId pick = ids[0];
@@ -541,7 +531,7 @@ public partial class HiredHandsCrewActions
                 if (meal != null)
                     pick = ids.First(id => id.ToString() == meal.Id);
             }
-            else if (kind != KitItem.OxygenBottle && kind != KitItem.HydrogenBottle)
+            else if (!KitKinds.IsBottle(kind))
             {
                 pick = ids.OrderByDescending(id => Consumables.Gain(EffectOf(id), Provisions.For(kind))).First();
             }
@@ -960,7 +950,7 @@ public partial class HiredHandsCrewActions
                 var inventory = character.GetInventory();
                 return CrewInventory.Nearest(blocks.Where(b => CrewInventory.TakesDeposits(b) || b is MyCargoContainer), from,
                     b => b.GetUserRelationToOwner(a.IdentityId).IsFriendly() && CrewInventory.InventoryOf(b)?.GetItems()
-                        .Any(i => IsKitItem(kind, i.Content.GetId()) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0) == true);
+                        .Any(i => IsKitItem(kind, i.Content.GetId(), FuelOf(character).SubtypeName) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0) == true);
             default:
                 return null;
         }
@@ -1017,12 +1007,12 @@ public partial class HiredHandsCrewActions
             default:
                 if (block is MyCockpit seat)
                     return need != Need.Health && (seat.Pilot == null || seat.Pilot == Bot?.HumanoidEntity) && Has(grid, MyResourceDistributorComponent.ElectricityId)
-                        && (need == Need.Energy || SeatGivesGas(seat, GasOf(need)));
+                        && (need == Need.Energy || SeatGivesGas(seat, GasOf(need, Bot?.HumanoidEntity)));
                 if (!block.IsWorking || block is not IMyLifeSupportingBlock life || block.Components.Get<MyLifeSupportingComponent>() == null)
                     return false;
                 if (need == Need.Health)
                     return life.HealingAllowed;
-                return life.RefuelAllowed && (need == Need.Energy || Has(grid, GasOf(need)));
+                return life.RefuelAllowed && (need == Need.Energy || Has(grid, GasOf(need, Bot?.HumanoidEntity)));
         }
     }
 
@@ -1055,9 +1045,9 @@ public partial class HiredHandsCrewActions
         return false;
     }
 
-    private static MyDefinitionId GasOf(Need need)
+    private static MyDefinitionId GasOf(Need need, MyCharacter character)
     {
-        return need == Need.Hydrogen ? MyCharacterOxygenComponent.HydrogenId : MyCharacterOxygenComponent.OxygenId;
+        return need == Need.Hydrogen ? FuelOf(character) : MyCharacterOxygenComponent.OxygenId;
     }
 
     /// <summary>Whether the grid's network offers a resource now (its distributor's state for it).</summary>
@@ -1093,9 +1083,10 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.FAILURE;
         m_nextKitCheck = Now + 10;
         var inventory = character.GetInventory();
-        var missing = Provisions.All.Where(k => KitCount(inventory, k) < KitWanted(a, character, k)).ToList();
+        string fuel = FuelOf(character).SubtypeName;
+        var missing = Provisions.All.Where(k => KitCount(inventory, k, fuel) < KitWanted(a, character, k)).ToList();
         m_kitStore = missing.Count == 0 ? null : CrewInventory.Nearest(CrewInventory.Sources(home, a.IdentityId), character.PositionComp.GetPosition(),
-            s => CrewInventory.InventoryOf(s).GetItems().Any(i => missing.Any(k => IsKitItem(k, i.Content.GetId())) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0));
+            s => CrewInventory.InventoryOf(s).GetItems().Any(i => missing.Any(k => IsKitItem(k, i.Content.GetId(), fuel)) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0));
         return m_kitStore == null ? MyBehaviorTreeState.FAILURE : AimAtStore(m_kitStore);
     }
 
@@ -1126,17 +1117,18 @@ public partial class HiredHandsCrewActions
         if (from == null || to == null)
             return false;
         var taken = new Dictionary<MyDefinitionId, int>();
+        string fuel = FuelOf(character).SubtypeName;
         foreach (var kind in Provisions.All)
         {
-            int want = KitWanted(a, character, kind) - KitCount(to, kind);
-            var ids = from.GetItems().Select(i => i.Content.GetId()).Where(id => IsKitItem(kind, id)).Distinct().ToList();
+            int want = KitWanted(a, character, kind) - KitCount(to, kind, fuel);
+            var ids = from.GetItems().Select(i => i.Content.GetId()).Where(id => IsKitItem(kind, id, fuel)).Distinct().ToList();
             if (kind == KitItem.Meal)
             {
                 // The meal its owner eats whole when hungry: the biggest that fits the room left at the threshold.
                 var pick = Consumables.Meal(ids.Select(EffectOf), SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), 1, 0, false, true);
                 ids = ids.OrderByDescending(id => pick != null && id.ToString() == pick.Id).ToList();
             }
-            else if (kind != KitItem.OxygenBottle && kind != KitItem.HydrogenBottle)
+            else if (!KitKinds.IsBottle(kind))
             {
                 ids = ids.OrderByDescending(id => Consumables.Gain(EffectOf(id), Provisions.For(kind))).ToList();
             }

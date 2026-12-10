@@ -84,6 +84,22 @@ User decisions, 2026-12-09:
   - "Aloe Vera Farming and Build Anti-Radiation Medkits" (3845997406, updated 2026-12) is loaded. An irradiated crew
     member with only Aloe tablets uses them as its radiation kit, and the broker or quartermaster counts them.
   - A modded medkit, powerkit or bottle: no current mod found. These go on "Untested".
+- **Built 2026-12-09, with these changes to the plan:**
+  - The main-benefit rule keeps food food: a food is a kit only when another benefit is 3 times its food
+    (`KitKinds.Dominance`). Plain "largest effect" would make Clang Cola and coffee (health 5%, food 3%) medkits.
+    Aloe's juice (radiation -60%, food 10%) is a radiation kit by this rule.
+  - The medic's medkits are medkit-kind items only; before, any healing item (a meal pack) counted toward its tier's
+    medkits.
+  - Brokers, orders and the purse take any loaded item of a kind, best first; a squad's held count is per kind.
+  - The jetpack's fuel gas (`SuitTraits.FuelGas`) sets the fuel need's gas and its bottles.
+  - Worthless ore: an ore some non-rare voxel material gives is common (stone, ice, a modded planet's sand) and mined
+    only when named; one never rare is bulk and left out of scout reports. Loaded ore names were already handled
+    (`OreNames`).
+  - Tools are resolved by the mod at load (the swap stays in memory; Settings.xml keeps the modded name). The plugin
+    only fills an empty Tool or FieldTool.
+  - Meal names stay subtype-based ids: display names are localized per machine, so a client's names wouldn't match
+    the server's. Radio lines already use display names.
+  - `<Treats>`: an empty list means the vanilla three, like `SkinModels`.
 
 ## 3. Crew blocks
 

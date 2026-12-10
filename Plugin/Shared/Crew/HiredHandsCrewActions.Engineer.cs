@@ -31,8 +31,6 @@ public partial class HiredHandsCrewActions
     /// <summary>A hand welder reaches 2 m times its DistanceMultiplier (MyEngineerToolBase.DEFAULT_REACH_DISTANCE).</summary>
     private const float BaseWeldReach = 2f;
 
-    /// <summary>The welder per tier (plan: Apprentice, Technician, Chief). Settings.xml takes this over in Phase 4.</summary>
-    private static readonly string[] WelderByTier = { "WelderItem", "Welder2Item", "Welder4Item" };
 
     /// <summary>A batch is at most this long, whatever it needs no parts for (straightening only).</summary>
     private const int MaxBatch = 64;
@@ -683,13 +681,10 @@ public partial class HiredHandsCrewActions
         return null;
     }
 
-    /// <summary>The tier's welder: the assignment's Tool (Settings.xml), else the plugin's table by tier.</summary>
+    /// <summary>The tier's welder: the assignment's Tool (Settings.xml), else the loaded welder for its tier.</summary>
     private static MyDefinitionId WelderId(Assignment a)
     {
-        if (!string.IsNullOrEmpty(a.Tool))
-            return new MyDefinitionId(typeof(MyObjectBuilder_PhysicalGunObject), a.Tool);
-        int tier = MathHelper.Clamp(a.Tier, 0, WelderByTier.Length - 1);
-        return new MyDefinitionId(typeof(MyObjectBuilder_PhysicalGunObject), WelderByTier[tier]);
+        return CrewTools.Tool(a.Tool, CrewTools.Welder, a.Tier);
     }
 
     private static float WeldReach(Assignment a)

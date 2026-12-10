@@ -6,6 +6,10 @@ namespace HiredHands.Core
 	{
 		public bool UsesOxygen;
 		public bool HydrogenJetpack;
+
+		/// <summary>The gas the jetpack burns (<see cref="Need.Hydrogen"/> is that fuel): hydrogen, unless another mod's
+		/// suit names another gas; its bottles are the fuel bottles (<see cref="KitKinds.Gas"/>).</summary>
+		public string FuelGas = KitKinds.Hydrogen;
 		public bool HasFood;
 		public bool HasRadiation;
 		public bool UnlimitedEnergy;

@@ -199,7 +199,7 @@ public partial class HiredHandsCrewActions
         // A drink or snack it bought for its breaks (Phase 15; user, 2026-12-07).
         if (a.Activity == Routine.Lounge && now >= m_nextTreatAt && character.StatComp != null)
         {
-            var treat = Carried(character).FirstOrDefault(e => Morale.IsTreat(Subtype(e.Id)));
+            var treat = Carried(character).FirstOrDefault(e => Morale.IsTreat(Subtype(e.Id), a.Treats));
             if (treat != null && Use(a, character, treat))
                 m_nextTreatAt = now + TreatEverySeconds;
         }

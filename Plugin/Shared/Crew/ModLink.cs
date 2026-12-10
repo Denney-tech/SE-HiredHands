@@ -82,6 +82,9 @@ public static class ModLink
         BrokerWatch.Clear();
         OrderWatch.Clear();
         PurseWatch.Clear();
+        KitItems.Clear();
+        CrewTools.Clear();
+        FieldVoxels.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
         DoorControls.Clear();

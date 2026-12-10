@@ -322,15 +322,11 @@ public static class OrderWatch
         var world = HiredHandsCrewActions.World();
         var sources = CrewInventory.Sources(home, a.IdentityId).Select(CrewInventory.InventoryOf).Where(i => i != null).ToList();
         var group = new HashSet<long>(MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home).Select(g => g.EntityId));
-        foreach (var (kind, id) in new[]
+        foreach (var kind in Provisions.All.Where(k => k != KitItem.Meal))
         {
-            (KitItem.Medkit, BrokerWatch.Item("ConsumableItem", "Medkit")),
-            (KitItem.Powerkit, BrokerWatch.Item("ConsumableItem", "Powerkit")),
-            (KitItem.OxygenBottle, BrokerWatch.Item("OxygenContainerObject", "OxygenBottle")),
-            (KitItem.HydrogenBottle, BrokerWatch.Item("GasContainerObject", "HydrogenBottle")),
-            (KitItem.RadiationKit, BrokerWatch.Item("ConsumableItem", "RadiationKit")),
-        })
-        {
+            var ids = KitItems.Ranked(kind);
+            if (ids.Count == 0)
+                continue;
             int target = 0;
             foreach (var x in crew)
             {
@@ -343,7 +339,11 @@ public static class OrderWatch
             int coming = InTransit.Where(d => group.Contains(d.HomeGridId) && HiredHandsCrewActions.IsKitItem(kind, d.Item)).Sum(d => d.Amount);
             int n = Procurement.Lacking(target, stored, coming);
             if (n > 0)
-                needs.Add(new Need { Kind = OrderKind.Kit, Ids = { id }, Amount = n });
+            {
+                var need = new Need { Kind = OrderKind.Kit, Amount = n };
+                need.Ids.AddRange(ids);
+                needs.Add(need);
+            }
         }
     }
 

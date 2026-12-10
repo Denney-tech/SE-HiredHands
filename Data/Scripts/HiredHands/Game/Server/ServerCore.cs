@@ -142,6 +142,7 @@ namespace HiredHands.Game.Server
 		{
 			m_offers.Unload();
 			m_plugin.Unload();
+			KitItems.Clear();
 			if (m_hooks)
 				MyAPIGateway.Utilities.UnregisterMessageHandler(TestHooks.Channel, OnHook);
 			m_hooks = false;

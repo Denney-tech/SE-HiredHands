@@ -160,6 +160,9 @@ namespace HiredHands.Core
 		/// plugin's receipts start again with the session). Charges with higher numbers are still to come off.</summary>
 		public long Settled;
 
+		/// <summary>The treats' subtypes, ","-separated (appended field; empty: <see cref="Morale.DefaultTreats"/>).</summary>
+		public string Treats = string.Empty;
+
 		public bool InEscort
 		{
 			get { return VipIdentityId != 0; }

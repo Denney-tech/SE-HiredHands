@@ -233,10 +233,10 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.FAILURE;
         var from = CrewInventory.InventoryOf(m_store);
         var to = character.GetInventory();
-        int want = SupplyRules.MedicTopUp(a, to.GetItems().Where(i => Effect(i.Content.GetId(), HealthStat) > 0).Sum(i => (int)i.Amount));
+        int want = SupplyRules.MedicTopUp(a, KitCount(to, KitItem.Medkit));
         var taken = new Dictionary<MyDefinitionId, int>();
-        foreach (var id in from.GetItems().Select(i => i.Content.GetId()).Where(id => Effect(id, HealthStat) > 0).Distinct()
-            .OrderByDescending(id => Effect(id, HealthStat)).ToList())
+        foreach (var id in from.GetItems().Select(i => i.Content.GetId()).Where(id => IsKitItem(KitItem.Medkit, id)).Distinct()
+            .OrderByDescending(id => Consumables.Gain(EffectOf(id), Need.Health)).ToList())
         {
             if (want <= 0)
                 break;
@@ -307,10 +307,11 @@ public partial class HiredHandsCrewActions
         return kit != null && MyDefinitionId.TryParse(kit.Id, out var id) ? MyDefinitionManager.Static.GetPhysicalItemDefinition(id) as MyConsumableItemDefinition : null;
     }
 
-    /// <summary>The consumable that heals most of these, or null.</summary>
+    /// <summary>The medkit (any item whose main benefit is health, <see cref="KitItems"/>) that heals most of these, or
+    /// null.</summary>
     private static MyConsumableItemDefinition BestHealer(IEnumerable<MyDefinitionId> ids)
     {
-        var best = ids.Distinct().Where(id => Effect(id, HealthStat) > 0).OrderByDescending(id => Effect(id, HealthStat)).FirstOrDefault();
+        var best = ids.Distinct().Where(id => IsKitItem(KitItem.Medkit, id)).OrderByDescending(id => Consumables.Gain(EffectOf(id), Need.Health)).FirstOrDefault();
         return best.TypeId.IsNull ? null : MyDefinitionManager.Static.GetPhysicalItemDefinition(best) as MyConsumableItemDefinition;
     }
 
@@ -318,7 +319,7 @@ public partial class HiredHandsCrewActions
     {
         var inventory = character.GetInventory();
         return CrewInventory.Nearest(CrewInventory.Sources(home, identityId), character.PositionComp.GetPosition(),
-            s => CrewInventory.InventoryOf(s).GetItems().Any(i => Effect(i.Content.GetId(), HealthStat) > 0 && CrewInventory.Fits(inventory, i.Content.GetId()) > 0));
+            s => CrewInventory.InventoryOf(s).GetItems().Any(i => IsKitItem(KitItem.Medkit, i.Content.GetId()) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0));
     }
 
     /// <summary>Working medical rooms and survival kits of the group that heal and that this crew member may use.</summary>

@@ -40,16 +40,6 @@ public static class PurseWatch
     /// <summary>Receipts delivered whose charge the mod hasn't yet taken off the published balance.</summary>
     private static readonly Receipts Unsettled = new();
 
-    private static readonly (KitItem Kind, string Type, string Subtype)[] KitItems =
-    {
-        (KitItem.Meal, null, null),
-        (KitItem.Medkit, "ConsumableItem", "Medkit"),
-        (KitItem.Powerkit, "ConsumableItem", "Powerkit"),
-        (KitItem.OxygenBottle, "OxygenContainerObject", "OxygenBottle"),
-        (KitItem.HydrogenBottle, "GasContainerObject", "HydrogenBottle"),
-        (KitItem.RadiationKit, "ConsumableItem", "RadiationKit"),
-    };
-
     public static void Clear()
     {
         NextAct.Clear();
@@ -150,13 +140,15 @@ public static class PurseWatch
         var world = HiredHandsCrewActions.World();
         var traits = HiredHandsCrewActions.Traits(body);
         var stores = home == null ? new List<MyInventory>() : CrewInventory.Sources(home, a.IdentityId).Select(CrewInventory.InventoryOf).Where(i => i != null).ToList();
-        foreach (var (kind, type, subtype) in KitItems)
+        foreach (var kind in Provisions.All)
         {
             int wanted = Provisions.Wanted(kind, a.Kit, a.Role, SurvivalRules.Applies(Provisions.For(kind), world, traits));
-            int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind);
-            if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind) > 0))
+            int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind, traits.FuelGas);
+            if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind, traits.FuelGas) > 0))
                 continue;
-            var ids = kind == KitItem.Meal ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent)) : new List<MyDefinitionId> { BrokerWatch.Item(type, subtype) };
+            var ids = kind == KitItem.Meal ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats) : KitItems.Ranked(kind, traits.FuelGas);
+            if (ids.Count == 0)
+                continue;
             wants.Add((ids, lacking, purse));
         }
 
@@ -166,7 +158,7 @@ public static class PurseWatch
                 wants.Add((new List<MyDefinitionId> { id }, 1, purse));
         }
 
-        var treats = Morale.TreatSubtypes().Select(s => BrokerWatch.Item("ConsumableItem", s)).ToList();
+        var treats = Morale.TreatSubtypes(a.Treats).Select(s => BrokerWatch.Item("ConsumableItem", s)).ToList();
         if (string.IsNullOrEmpty(a.Upgrade) && treats.All(t => CrewInventory.Count(pack, t) <= 0))
             wants.Add((treats, TreatsAtOnce, purse / 4));
         return wants;
@@ -175,12 +167,12 @@ public static class PurseWatch
     /// <summary>Meals for its kit: food that doesn't hurt. Those it can eat whole when hungry (at the food threshold,
     /// the routine's rule) come first, the ones that feed most first among them; bigger meals follow, for when no
     /// station has one that fits.</summary>
-    private static List<MyDefinitionId> Meals(double foodThreshold)
+    private static List<MyDefinitionId> Meals(double foodThreshold, string treats)
     {
         return Sandbox.Definitions.MyDefinitionManager.Static.GetAllDefinitions()
             .OfType<Sandbox.Definitions.MyConsumableItemDefinition>()
             .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
-            .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName))
+            .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats))
             .OrderByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold))
             .ThenByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold) ? x.Effect.Food : -x.Effect.Food)
             .Select(x => x.Id)

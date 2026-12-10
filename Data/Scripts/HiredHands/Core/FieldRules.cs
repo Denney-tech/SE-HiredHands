@@ -55,6 +55,42 @@ namespace HiredHands.Core
 		/// <summary>The vanilla ores, as their MinedOre names (VoxelMaterials.sbc).</summary>
 		public static readonly string[] Ores = { "Iron", "Nickel", "Cobalt", "Magnesium", "Silicon", "Silver", "Gold", "Platinum", "Uranium", "Ice", "Stone" };
 
+		/// <summary>
+		/// The ores a miner takes only when named (mod compatibility, 2026-12-09), from the voxel materials (each its
+		/// MinedOre and IsRare): any ore some non-rare material gives, as stone and ice are the ground of whole planets,
+		/// and a modded planet's sand or soil likewise. Deposits are rare materials.
+		/// </summary>
+		public static HashSet<string> CommonOres(IEnumerable<KeyValuePair<string, bool>> materials)
+		{
+			var common = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var m in materials)
+			{
+				if (!string.IsNullOrEmpty(m.Key) && !m.Value)
+					common.Add(m.Key);
+			}
+
+			return common;
+		}
+
+		/// <summary>The ores no material gives as a deposit (stone): left out of a scout's report.</summary>
+		public static HashSet<string> BulkOres(IEnumerable<KeyValuePair<string, bool>> materials)
+		{
+			var rare = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			var bulk = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var m in materials)
+			{
+				if (string.IsNullOrEmpty(m.Key))
+					continue;
+				if (m.Value)
+					rare.Add(m.Key);
+				else
+					bulk.Add(m.Key);
+			}
+
+			bulk.ExceptWith(rare);
+			return bulk;
+		}
+
 		/// <summary>What a crew member of <paramref name="role"/> does on a squad's field order (None when the order
 		/// isn't one).</summary>
 		public static FieldJob Job(CrewRole role, SquadOrder order)

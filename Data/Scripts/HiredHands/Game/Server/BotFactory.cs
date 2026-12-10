@@ -7,6 +7,7 @@ using Sandbox.ModAPI;
 using VRage;
 using VRage.Game;
 using VRage.Game.ModAPI;
+using VRage.ObjectBuilders;
 using VRageMath;
 
 namespace HiredHands.Game.Server
@@ -32,7 +33,6 @@ namespace HiredHands.Game.Server
 		public const string HumanoidSkeleton = "Humanoid";
 		public const string CrewBehavior = "HiredHandsCrew";
 		public const string VanillaSuffix = "_Vanilla";
-		public const string MedkitSubtype = "Medkit";
 
 		/// <summary>Whether the server plugin picks models for other mods' definitions now.</summary>
 		public Func<bool> PluginPicks;
@@ -127,15 +127,35 @@ namespace HiredHands.Game.Server
 				inventory.AddItems(1, tool);
 			}
 
-			if (role == CrewRole.Medic && tier.Carry > 0)
+			var medkitId = KitItems.Id(KitItem.Medkit);
+			if (role == CrewRole.Medic && tier.Carry > 0 && medkitId.HasValue)
 			{
-				var medkit = new MyObjectBuilder_ConsumableItem { SubtypeName = MedkitSubtype };
-				if (!inventory.CanItemsBeAdded(tier.Carry, medkit.GetId()))
+				// Whatever medkit is loaded (KitItems): the vanilla one, else a mod's.
+				var medkit = (MyObjectBuilder_PhysicalObject)MyObjectBuilderSerializer.CreateNewObject(medkitId.Value);
+				if (!inventory.CanItemsBeAdded(tier.Carry, medkitId.Value))
 					return tier.Carry + " medkits";
 				inventory.AddItems(tier.Carry, medkit);
 			}
 
 			return null;
+		}
+
+		/// <summary>The hand tools the game has loaded, with their kind and speed (<see cref="ToolChoice"/>).</summary>
+		public static List<ToolCandidate> LoadedTools()
+		{
+			var tools = new List<ToolCandidate>();
+			foreach (var d in MyDefinitionManager.Static.GetPhysicalItemDefinitions())
+			{
+				if (d.Id.TypeId != typeof(MyObjectBuilder_PhysicalGunObject) || !d.Public || !d.Enabled)
+					continue;
+				var hand = MyDefinitionManager.Static.TryGetHandItemForPhysicalItem(d.Id) as MyEngineerToolBaseDefinition;
+				if (hand == null)
+					continue;
+				string kind = hand.Id.TypeId.ToString().Replace("MyObjectBuilder_", string.Empty).Replace("Definition", string.Empty);
+				tools.Add(new ToolCandidate { Subtype = d.Id.SubtypeName, Kind = kind, Speed = hand.SpeedMultiplier });
+			}
+
+			return tools;
 		}
 
 		/// <summary>Keeps the chat set and logs every tier whose bot subtype is missing, so a typo shows at load.</summary>
@@ -156,6 +176,8 @@ namespace HiredHands.Game.Server
 						Log.Info(role.Name + " " + tier.Name + ": HumanoidBot/" + tier.BotSubtype + " needs the server plugin and has no " + VanillaSuffix + " twin; without the plugin it cannot spawn.");
 				}
 			}
+
+			ResolveTools(settings);
 		}
 
 		/// <summary>Whether a picked model can be applied to bots of this subtype: this mod's own definition, or another
@@ -207,6 +229,45 @@ namespace HiredHands.Game.Server
 				if (picked)
 					PickModel(kind.Id.SubtypeName, string.Empty);
 			}
+		}
+
+		/// <summary>A tier's tool that isn't loaded (its mod was removed) becomes the loaded tool of the same kind at
+		/// the tier's place by speed, logged once (<see cref="ToolChoice"/>). The kind is that of the role's default
+		/// tool in the same slot.</summary>
+		private static void ResolveTools(Core.Settings settings)
+		{
+			var loaded = LoadedTools();
+			for (int i = 0; i < settings.Roles.Count; i++)
+			{
+				var role = settings.Roles[i];
+				var defaults = RoleSettings.Default((CrewRole)i).Tiers;
+				for (int j = 0; j < role.Tiers.Count; j++)
+				{
+					var tier = role.Tiers[j];
+					var dt = defaults.Count == 0 ? null : defaults[Math.Min(j, defaults.Count - 1)];
+					if (dt == null)
+						continue;
+					string where = role.Name + " " + tier.Name;
+					tier.Tool = ResolveTool(where, tier.Tool, dt.Tool, j, role.Tiers.Count, loaded);
+					tier.FieldTool = ResolveTool(where, tier.FieldTool, dt.FieldTool, j, role.Tiers.Count, loaded);
+				}
+			}
+		}
+
+		private static string ResolveTool(string where, string wanted, string usual, int tier, int tiers, List<ToolCandidate> loaded)
+		{
+			if (string.IsNullOrEmpty(wanted) || ToolChoice.KindOf(wanted, loaded).Length > 0)
+				return wanted;
+			string kind = ToolChoice.KindOf(usual, loaded);
+			string pick = kind.Length == 0 ? null : ToolChoice.Pick(wanted, kind, tier, tiers, loaded);
+			if (pick == null)
+			{
+				Log.Info(where + ": tool " + wanted + " isn't loaded and no tool of its kind is; it carries none.");
+				return string.Empty;
+			}
+
+			Log.Info(where + ": tool " + wanted + " isn't loaded; carrying " + pick + " instead.");
+			return pick;
 		}
 
 		private static MyObjectBuilder_AgentDefinition ReadOwnBuilder(string subtype, VRage.Game.MyObjectBuilder_Checkpoint.ModItem modItem)

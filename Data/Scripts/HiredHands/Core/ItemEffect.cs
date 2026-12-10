@@ -11,10 +11,11 @@ namespace HiredHands.Core
 		public double Energy;
 		public double Immunity;
 
-		/// <summary>Food or drink, rather than a medical supply.</summary>
+		/// <summary>Food or drink, rather than a medical supply: it feeds, and nothing else it does is
+		/// <see cref="KitKinds.Dominance"/> times that (a modded tablet that feeds a little is still a kit).</summary>
 		public bool IsFood
 		{
-			get { return Food > 0; }
+			get { return KitKinds.Of(this) == KitItem.Meal; }
 		}
 
 		/// <summary>It costs health (raw meat, expired slop, Clang Crunchies, Hardtack).</summary>

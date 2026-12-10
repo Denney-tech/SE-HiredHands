@@ -88,7 +88,8 @@ namespace HiredHands.Core
 				.Add(a.Authority).Add(a.Wants).Add(a.Sells).Add(a.HagglePercent).Add(a.ContractBonusPercent).Add(a.StationsCompared)
 				.Add(a.DeliveryFeePercent).Add(a.DeliveryFeePerKm).Add(a.DeliveryBaseSeconds).Add(a.DeliveryKmPerMinute)
 				.Add(a.Wages).Add(a.Balance).Add(a.Upgrade).Add(a.Settled)
-				.Add(a.Survival.AirPercent);
+				.Add(a.Survival.AirPercent)
+				.Add(a.Treats);
 			return sb.ToString();
 		}
 
@@ -274,6 +275,8 @@ namespace HiredHands.Core
 						a.Survival.AirPercent = TextCodec.ReadInt(row, 66);
 						a.Survival.Validate(null);
 					}
+
+					a.Treats = TextCodec.Field(row, 67);
 
 					if (a.IdentityId == 0)
 						return result;
