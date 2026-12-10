@@ -143,28 +143,17 @@ public static class PurseWatch
         foreach (var kind in Provisions.All)
         {
             int wanted = Provisions.Wanted(kind, a.Kit, a.Role, Provisions.Applies(kind, world, traits));
-            int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind, traits.FuelGas);
-            if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind, traits.FuelGas) > 0))
-                continue;
             bool thirst = SurvivalRules.Applies(Need.Thirst, world, traits), diet = SurvivalRules.Applies(Need.Diet, world, traits);
             if (kind == KitItem.Meal && (thirst || diet))
             {
-                // iSurvival: drinks and food for its lowest group bought apart, so one item doesn't fill the whole kit;
-                // a body with Water but vanilla Food buys vanilla meals beside its drinks.
-                var v = HiredHandsCrewActions.ReadVitals(body);
-                bool both = thirst && diet;
-                var drinks = thirst ? ModMeals(true, both, v, a.Treats) : new List<MyDefinitionId>();
-                var foods = diet ? ModMeals(false, both, v, a.Treats)
-                    : SurvivalRules.Applies(Need.Food, world, traits) ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats)
-                    : new List<MyDefinitionId>();
-                int forDrinks = drinks.Count == 0 ? 0 : foods.Count == 0 ? lacking : (lacking + 1) / 2;
-                if (forDrinks > 0)
-                    wants.Add((drinks, forDrinks, purse));
-                if (lacking - forDrinks > 0 && foods.Count > 0)
-                    wants.Add((foods, lacking - forDrinks, purse));
+                if (wanted > 0)
+                    ModMealWants(wants, a, body, pack, stores, wanted, thirst, diet, SurvivalRules.Applies(Need.Food, world, traits), purse);
                 continue;
             }
 
+            int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind, traits.FuelGas);
+            if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind, traits.FuelGas) > 0))
+                continue;
             var ids = kind == KitItem.Meal ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats) : KitItems.Ranked(kind, traits.FuelGas);
             if (ids.Count == 0)
                 continue;
@@ -181,6 +170,40 @@ public static class PurseWatch
         if (string.IsNullOrEmpty(a.Upgrade) && treats.All(t => CrewInventory.Count(pack, t) <= 0))
             wants.Add((treats, TreatsAtOnce, purse / 4));
         return wants;
+    }
+
+    /// <summary>
+    /// iSurvival's meals for the kit: drinks, and food for its lowest group (a body with Water but vanilla Food: vanilla
+    /// meals), each against its own share of the kit (half each, the odd one a drink), so one kind can't fill it however
+    /// the purchases fall. A half the home stores can supply is fetched, not bought: for food, one that adds to its
+    /// lowest group.
+    /// </summary>
+    private static void ModMealWants(List<(List<MyDefinitionId>, int, long)> wants, Assignment a, MyCharacter body, MyInventory pack,
+        List<MyInventory> stores, int wanted, bool thirst, bool diet, bool food, long purse)
+    {
+        var v = HiredHandsCrewActions.ReadVitals(body);
+        bool both = thirst && diet;
+        var drinks = thirst ? ModMeals(true, both, v, a.Treats) : new List<MyDefinitionId>();
+        var foods = diet ? ModMeals(false, both, v, a.Treats)
+            : food ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats)
+            : new List<MyDefinitionId>();
+        int forDrinks = drinks.Count == 0 ? 0 : foods.Count == 0 ? wanted : (wanted + 1) / 2;
+        int forFoods = foods.Count == 0 ? 0 : wanted - forDrinks;
+        int drinkLack = forDrinks - Held(pack, drinks, null);
+        int foodLack = forFoods - Held(pack, foods, null);
+        if (drinkLack > 0 && !stores.Any(s => Held(s, drinks, null) > 0))
+            wants.Add((drinks, drinkLack, purse));
+        Func<MyDefinitionId, bool> fills = id => !diet || v.Diet < 0 || Consumables.Lowest(HiredHandsCrewActions.EffectOf(id), v) > 0;
+        if (foodLack > 0 && !stores.Any(s => Held(s, foods, fills) > 0))
+            wants.Add((foods, foodLack, purse));
+    }
+
+    /// <summary>How many items an inventory holds that are in <paramref name="ids"/> (and pass <paramref name="also"/>).</summary>
+    private static int Held(MyInventory inventory, List<MyDefinitionId> ids, Func<MyDefinitionId, bool> also)
+    {
+        var set = new HashSet<MyDefinitionId>(ids);
+        return inventory.GetItems().Where(i => set.Contains(i.Content.GetId()) && (also == null || also(i.Content.GetId())))
+            .Sum(i => Math.Max(0, i.Amount.ToIntSafe()));
     }
 
     /// <summary>Meals for its kit: food that fills the Food stat and doesn't hurt. Those it can eat whole when hungry (at the food threshold,
