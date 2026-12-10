@@ -95,7 +95,7 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>Whether an assembler's blueprint classes hold a recipe that makes a meal (one result that is food
-		/// that doesn't hurt, as <see cref="MealNames"/> reads them).</summary>
+		/// that doesn't hurt, from ingredients, as <see cref="MealNames"/> and the plugin's recipes read them).</summary>
 		public static bool CooksMeals(IMyTerminalBlock block)
 		{
 			MyDefinitionId id = block.BlockDefinition;
@@ -109,7 +109,9 @@ namespace HiredHands.Game.Server
 				{
 					foreach (var b in c)
 					{
-						if (b != null && b.Results != null && b.Results.Length == 1 && Cooking.Value(CrewBody.EffectOf(b.Results[0].Id)) > 0)
+						// As the plugin's recipes: one result, some ingredients, a meal.
+						if (b != null && b.Results != null && b.Results.Length == 1 && b.Prerequisites != null && b.Prerequisites.Length > 0
+							&& Cooking.Value(CrewBody.EffectOf(b.Results[0].Id)) > 0)
 						{
 							cooks = true;
 							break;

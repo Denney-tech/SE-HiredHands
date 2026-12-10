@@ -289,6 +289,8 @@ namespace HiredHands.Harness
             Check.That(SurvivalRules.Steps(Need.Rest, NeedLevel.Low, false, false).SequenceEqual(new[] { CareStep.Rest }), "tired: sleep in a bed or cryopod");
             Check.That(SurvivalRules.Steps(Need.Rest, NeedLevel.Critical, true, false).Count == 0, "never in a fight");
             Check.That(!SurvivalRules.Done(Need.Rest, 0.5, 0.25, CareStep.Rest) && SurvivalRules.Done(Need.Rest, SurvivalRules.RestedAt, 0.25, CareStep.Rest), "sleep until rested");
+            Check.That(!SurvivalRules.Done(Need.Rest, 0.91, 0.95, CareStep.Rest) && SurvivalRules.Done(Need.Rest, 0.95, 0.95, CareStep.Rest),
+                "and past a threshold set above that");
             Check.That(SurvivalRules.SleepsIn("LargeBlockBed", false) && SurvivalRules.SleepsIn("Anything", true) && SurvivalRules.SleepsIn("SmallCryoPod", false),
                 "iSurvival's beds: cryopods and blocks named bed or cryo");
             Check.That(!SurvivalRules.SleepsIn("LargeBlockCouch", false), "not a couch");

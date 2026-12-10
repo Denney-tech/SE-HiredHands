@@ -26,16 +26,17 @@ namespace HiredHands.Core
 		public const double HeadMeters = 1.6;
 
 		/// <summary>The pressure <paramref name="depth"/> metres under the surface in <paramref name="gravity"/> m/s2,
-		/// as it reckons it (density times gravity times depth), in kPa.</summary>
-		public static double Pressure(double depth, double gravity)
+		/// as it reckons it (the water's density times gravity times depth), in kPa. A density it doesn't give is
+		/// water's.</summary>
+		public static double Pressure(double depth, double gravity, double density = Density)
 		{
-			return depth <= 0 ? 0 : Density * gravity * depth / 1000;
+			return depth <= 0 ? 0 : (density > 0 ? density : Density) * gravity * depth / 1000;
 		}
 
 		/// <summary>Whether a goal <paramref name="depth"/> metres down is too deep to walk to.</summary>
-		public static bool TooDeep(double depth, double gravity)
+		public static bool TooDeep(double depth, double gravity, double density = Density)
 		{
-			return Pressure(depth, gravity) > MaxPressureKPa * SafeShare;
+			return Pressure(depth, gravity, density) > MaxPressureKPa * SafeShare;
 		}
 	}
 }

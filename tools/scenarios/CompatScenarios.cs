@@ -452,7 +452,10 @@ namespace HiredHands.Scenarios
                 Check(Stat("Water") > 0.1, "water is up, " + Stat("Water").ToString("P0"));
             }
 
-            // Thirsty with nothing to drink: it says so.
+            // Thirsty again: it says so. Water back above the threshold first, seen by the needs watch, so the plugin's
+            // once-per-low-spell warning is due again.
+            SetStat("Water", 0.9);
+            yield return 120;
             Events.Clear();
             SetStat("Water", 0.2);
             foreach (var w in Walk(() => Has("thirsty"), 600))

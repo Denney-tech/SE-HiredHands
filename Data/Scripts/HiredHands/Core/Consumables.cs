@@ -202,6 +202,19 @@ namespace HiredHands.Core
 			return result;
 		}
 
+		/// <summary>What an item adds to the body's lowest food group.</summary>
+		public static double Lowest(ItemEffect i, Vitals v)
+		{
+			double low = v.Diet;
+			if (v.Carbs == low)
+				return i.Carbs;
+			if (v.Protein == low)
+				return i.Protein;
+			if (v.Vitamins == low)
+				return i.Vitamins;
+			return i.Fats;
+		}
+
 		/// <summary>Whether food has room for the whole item (within <see cref="Slack"/>).</summary>
 		public static bool Fits(ItemEffect i, double food)
 		{
@@ -228,19 +241,6 @@ namespace HiredHands.Core
 			}
 
 			return biggest ?? smallestOver;
-		}
-
-		/// <summary>What an item adds to the body's lowest food group.</summary>
-		private static double Lowest(ItemEffect i, Vitals v)
-		{
-			double low = v.Diet;
-			if (v.Carbs == low)
-				return i.Carbs;
-			if (v.Protein == low)
-				return i.Protein;
-			if (v.Vitamins == low)
-				return i.Vitamins;
-			return i.Fats;
 		}
 	}
 }

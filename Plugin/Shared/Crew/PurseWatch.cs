@@ -146,6 +146,21 @@ public static class PurseWatch
             int lacking = wanted - HiredHandsCrewActions.KitCount(pack, kind, traits.FuelGas);
             if (lacking <= 0 || stores.Any(i => HiredHandsCrewActions.KitCount(i, kind, traits.FuelGas) > 0))
                 continue;
+            bool thirst = SurvivalRules.Applies(Need.Thirst, world, traits), diet = SurvivalRules.Applies(Need.Diet, world, traits);
+            if (kind == KitItem.Meal && (thirst || diet))
+            {
+                // iSurvival: drinks and food for its lowest group bought apart, so one item doesn't fill the whole kit.
+                var v = HiredHandsCrewActions.ReadVitals(body);
+                var drinks = thirst ? ModMeals(true, v, a.Treats) : new List<MyDefinitionId>();
+                var foods = diet ? ModMeals(false, v, a.Treats) : new List<MyDefinitionId>();
+                int forDrinks = drinks.Count == 0 ? 0 : foods.Count == 0 ? lacking : (lacking + 1) / 2;
+                if (forDrinks > 0)
+                    wants.Add((drinks, forDrinks, purse));
+                if (lacking - forDrinks > 0 && foods.Count > 0)
+                    wants.Add((foods, lacking - forDrinks, purse));
+                continue;
+            }
+
             var ids = kind == KitItem.Meal ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats) : KitItems.Ranked(kind, traits.FuelGas);
             if (ids.Count == 0)
                 continue;
@@ -175,6 +190,22 @@ public static class PurseWatch
             .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats))
             .OrderByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold))
             .ThenByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold) ? x.Effect.Feeds : -x.Effect.Feeds)
+            .Select(x => x.Id)
+            .ToList();
+    }
+
+    /// <summary>iSurvival's meals for its kit, nothing that hurts and no treat: drinks, the most water first, or food,
+    /// what adds most to its lowest group first (<see cref="Consumables.Lowest"/>), then the most in all.</summary>
+    private static List<MyDefinitionId> ModMeals(bool drinks, Vitals v, string treats)
+    {
+        var all = Sandbox.Definitions.MyDefinitionManager.Static.GetAllDefinitions()
+            .OfType<Sandbox.Definitions.MyConsumableItemDefinition>()
+            .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
+            .Where(x => x.Effect != null && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats));
+        return (drinks
+                ? all.Where(x => x.Effect.Water > 0 && x.Effect.Water >= x.Effect.Diet).OrderByDescending(x => x.Effect.Water)
+                : all.Where(x => x.Effect.Diet > 0 && x.Effect.Water < x.Effect.Diet).OrderByDescending(x => v.Diet >= 0 ? Consumables.Lowest(x.Effect, v) : 0)
+                    .ThenByDescending(x => x.Effect.Diet))
             .Select(x => x.Id)
             .ToList();
     }

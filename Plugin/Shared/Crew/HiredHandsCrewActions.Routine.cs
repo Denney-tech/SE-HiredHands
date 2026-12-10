@@ -118,10 +118,10 @@ public partial class HiredHandsCrewActions
         if (!m_ateThisMeal && a != null && character.StatComp != null)
         {
             var v = ReadVitals(character);
+            // iSurvival: food for its lowest group, else (none carried, or no need) a drink.
             var meal = v.Food >= 0 ? Consumables.Meal(Carried(character), v.Food, v.Health, SurvivalRules.Threshold(Need.Health, a.Survival, a.InjuredPercent), false, true)
-                : v.Diet >= 0 && v.Diet < SurvivalRules.MealtimeBelow ? Consumables.DietMeal(Carried(character), v)
-                : v.Water >= 0 && v.Water < SurvivalRules.MealtimeBelow ? Consumables.Drink(Carried(character), v.Water)
-                : null; // iSurvival: food for its lowest group, else a drink
+                : (v.Diet >= 0 && v.Diet < SurvivalRules.MealtimeBelow ? Consumables.DietMeal(Carried(character), v) : null)
+                    ?? (v.Water >= 0 && v.Water < SurvivalRules.MealtimeBelow ? Consumables.Drink(Carried(character), v.Water) : null);
             if (meal == null || Use(a, character, meal))
                 m_ateThisMeal = true;
         }

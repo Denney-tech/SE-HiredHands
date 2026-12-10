@@ -36,6 +36,20 @@ namespace HiredHands.Core
 			return same[place].Subtype;
 		}
 
+		/// <summary>The kind of a vanilla tool by its subtype (WelderItem, AngleGrinder2Item, HandDrill4Item): the
+		/// hand-item type the game gives it, for a default tool that isn't loaded (disabled by a mod). Empty for others.</summary>
+		public static string VanillaKind(string subtype)
+		{
+			string s = subtype ?? string.Empty;
+			if (s.StartsWith("Welder", StringComparison.Ordinal))
+				return "Welder";
+			if (s.StartsWith("AngleGrinder", StringComparison.Ordinal))
+				return "AngleGrinder";
+			if (s.StartsWith("HandDrill", StringComparison.Ordinal))
+				return "HandDrill";
+			return string.Empty;
+		}
+
 		/// <summary>The kind of a loaded tool; empty when it isn't loaded.</summary>
 		public static string KindOf(string subtype, IEnumerable<ToolCandidate> loaded)
 		{

@@ -350,7 +350,9 @@ public static class BrokerWatch
 
         int members = CrewRegistry.All.Count(x => x.LeaderIdentityId == t.A.LeaderIdentityId) + 1;
         var kit = t.A.Kit ?? new KitSettings();
-        var offers = new HashSet<MyDefinitionId>(t.Station.StoreItems.Where(i => i.StoreItemType == StoreItemTypes.Offer && i.Item.HasValue).Select(i => (MyDefinitionId)i.Item.Value));
+        // Only what the station has on sale now (TryBuy's own test), so an empty offer of the best kind gives way.
+        var offers = new HashSet<MyDefinitionId>(t.Station.StoreItems.Where(i => i.StoreItemType == StoreItemTypes.Offer && i.IsActive && i.Amount > 0
+            && i.ItemType == ItemTypes.PhysicalItem && i.Item.HasValue).Select(i => (MyDefinitionId)i.Item.Value));
         foreach (var (kind, per) in new[]
         {
             (KitItem.Medkit, kit.Medkits),

@@ -559,7 +559,11 @@ public partial class HiredHandsCrewActions
     /// for its need, else the kind's usual item (to queue or report; none for meals).</summary>
     private static void AddKits(SupplyJob job, MyInventory inventory, List<MyDefinitionId> offered, KitItem kind, bool low, bool asked)
     {
-        int n = SupplyRules.Kits(low, asked, KitCount(inventory, kind));
+        // Meals counted for a person's food are what fills the Food stat (a mod's water-only drink isn't food).
+        int have = kind == KitItem.Meal
+            ? inventory.GetItems().Where(i => IsKitItem(kind, i.Content.GetId()) && EffectOf(i.Content.GetId()).Food > 0).Sum(i => (int)i.Amount)
+            : KitCount(inventory, kind);
+        int n = SupplyRules.Kits(low, asked, have);
         if (n <= 0)
             return;
         MyDefinitionId? best = null;

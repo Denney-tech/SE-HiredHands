@@ -176,7 +176,9 @@ namespace HiredHands.Game.Server
 		public static ItemEffect EffectOf(MyDefinitionId id)
 		{
 			var e = new ItemEffect { Id = id.ToString() };
-			var c = MyDefinitionManager.Static.GetPhysicalItemDefinition(id) as MyConsumableItemDefinition;
+			// TryGet: for a missing id the game's GetPhysicalItemDefinition hands back some other item's definition.
+			MyPhysicalItemDefinition item;
+			var c = MyDefinitionManager.Static.TryGetPhysicalItemDefinition(id, out item) ? item as MyConsumableItemDefinition : null;
 			if (c == null || c.Stats == null)
 				return e;
 			foreach (var s in c.Stats)
@@ -193,6 +195,16 @@ namespace HiredHands.Game.Server
 					e.Immunity += total;
 				else if (name == EnergyStat)
 					e.Energy += total;
+				else if (s.Name == "Water")
+					e.Water += total; // iSurvival's water and food groups (as the plugin reads them)
+				else if (s.Name == "EatCarbs")
+					e.Carbs += total;
+				else if (s.Name == "EatProtein")
+					e.Protein += total;
+				else if (s.Name == "EatVitamins")
+					e.Vitamins += total;
+				else if (s.Name == "EatFats")
+					e.Fats += total;
 			}
 
 			return e;

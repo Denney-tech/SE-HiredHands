@@ -259,6 +259,8 @@ namespace HiredHands.Game.Server
 			if (string.IsNullOrEmpty(wanted) || ToolChoice.KindOf(wanted, loaded).Length > 0)
 				return wanted;
 			string kind = ToolChoice.KindOf(usual, loaded);
+			if (kind.Length == 0)
+				kind = ToolChoice.VanillaKind(usual); // the default disabled by a mod: its kind by name
 			string pick = kind.Length == 0 ? null : ToolChoice.Pick(wanted, kind, tier, tiers, loaded);
 			if (pick == null)
 			{

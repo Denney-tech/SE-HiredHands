@@ -305,18 +305,25 @@ namespace HiredHands.Game.Server
 			return r;
 		}
 
-		public void NotifyFaction(long factionId, string text)
+		/// <summary>Sends <paramref name="text"/> to the faction's connected players; whether anyone got it.</summary>
+		public bool NotifyFaction(long factionId, string text)
 		{
 			var faction = MyAPIGateway.Session.Factions.TryGetFactionById(factionId);
 			if (faction == null)
-				return;
+				return false;
 			m_players.Clear();
 			MyAPIGateway.Players.GetPlayers(m_players);
+			bool told = false;
 			foreach (var p in m_players)
 			{
 				if (!p.IsBot && faction.Members.ContainsKey(p.IdentityId))
+				{
 					Reply(p.SteamUserId, text);
+					told = true;
+				}
 			}
+
+			return told;
 		}
 
 		private static void ApplyColor(CrewRecord r, IMyFaction faction)

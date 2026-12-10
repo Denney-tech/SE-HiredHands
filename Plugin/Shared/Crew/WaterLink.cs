@@ -6,6 +6,7 @@ using Sandbox.Game.GameSystems;
 using Sandbox.Game.World;
 using Sandbox.ModAPI;
 using Shared.Plugin;
+using VRage;
 using VRageMath;
 
 namespace Shared.Crew;
@@ -22,6 +23,11 @@ internal static class WaterLink
     private static Func<Vector3D, MyPlanet, bool> isUnderwater;
 
     private static Func<Vector3D, MyPlanet, float?> depth;
+
+    private static Func<Vector3D, MyPlanet> closestWater;
+
+    /// <summary>A planet's water: its material's density and the buoyancy (GetPhysicsData).</summary>
+    private static Func<MyPlanet, MyTuple<float, float>> physics;
 
     /// <summary>Whether the Water Mod's API arrived this session.</summary>
     public static bool Present => isUnderwater != null;
@@ -71,8 +77,24 @@ internal static class WaterLink
             return false;
         }
 
-        // Its depth is negative below the surface.
-        return d is float f && f < 0 && WaterRules.TooDeep(-f, MyGravityProviderSystem.CalculateNaturalGravityInPoint(at).Length());
+        // Its depth is negative below the surface; its pressure goes by the water's own density.
+        return d is float f && f < 0 && WaterRules.TooDeep(-f, MyGravityProviderSystem.CalculateNaturalGravityInPoint(at).Length(), DensityAt(at));
+    }
+
+    /// <summary>The density of the water nearest a point (kg/m3), or water's when the API can't tell.</summary>
+    private static double DensityAt(Vector3D at)
+    {
+        try
+        {
+            var planet = closestWater?.Invoke(at);
+            return planet != null && physics != null ? physics(planet).Item1 : WaterRules.Density;
+        }
+        catch (Exception e)
+        {
+            Common.Logger.Warning($"The Water Mod's water density failed: {e.Message}");
+            physics = null;
+            return WaterRules.Density;
+        }
     }
 
     /// <summary>Where a head is for a body standing at <paramref name="feet"/>: up against the planet's gravity.</summary>
@@ -108,6 +130,8 @@ internal static class WaterLink
         listening = false;
         isUnderwater = null;
         depth = null;
+        closestWater = null;
+        physics = null;
         Api = null;
     }
 
@@ -125,6 +149,8 @@ internal static class WaterLink
         Api = api;
         isUnderwater = api.TryGetValue("IsUnderwater", out var u) ? u as Func<Vector3D, MyPlanet, bool> : null;
         depth = api.TryGetValue("GetDepth", out var d) ? d as Func<Vector3D, MyPlanet, float?> : null;
+        closestWater = api.TryGetValue("GetClosestWater", out var cw) ? cw as Func<Vector3D, MyPlanet> : null;
+        physics = api.TryGetValue("GetPhysicsData", out var ph) ? ph as Func<MyPlanet, MyTuple<float, float>> : null;
         Common.Logger.Info($"The Water Mod's API arrived: {(isUnderwater != null ? "IsUnderwater" : "no IsUnderwater")}, {(depth != null ? "GetDepth" : "no GetDepth")}.");
     }
 }

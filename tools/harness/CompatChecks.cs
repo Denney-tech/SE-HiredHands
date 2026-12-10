@@ -26,6 +26,7 @@ namespace HiredHands.Harness
             Check.That(WaterRules.Pressure(-3, 9.81) == 0, "nothing above the surface");
             Check.That(!WaterRules.TooDeep(200, 9.81) && WaterRules.TooDeep(250, 9.81), "a walk stops short of the crushing depth (about 240 m in 1 g)");
             Check.That(!WaterRules.TooDeep(1000, 0.5), "lighter gravity, deeper water");
+            Check.That(WaterRules.TooDeep(200, 9.81, 2000) && !WaterRules.TooDeep(200, 9.81, 0), "denser water, shallower; no density given, water's");
         }
 
         private static void NeedsPost()
@@ -129,6 +130,9 @@ namespace HiredHands.Harness
             Check.That(ToolChoice.Pick("Welder2Item", "Welder", 1, 3, loaded) == "Welder2Item", "a loaded tool is kept");
             Check.That(ToolChoice.Pick("ModWelderMk1", "Welder", 0, 3, loaded) == "WelderItem", "a missing first-tier tool: the slowest");
             Check.That(ToolChoice.Pick("ModWelderMk3", "Welder", 2, 3, loaded) == "Welder4Item", "a missing last-tier tool: the fastest");
+            Check.That(ToolChoice.VanillaKind("AngleGrinderItem") == "AngleGrinder" && ToolChoice.VanillaKind("Welder3Item") == "Welder"
+                && ToolChoice.VanillaKind("HandDrill4Item") == "HandDrill" && ToolChoice.VanillaKind("ModCutter") == string.Empty,
+                "a disabled vanilla default still names its kind");
             Check.That(ToolChoice.Pick("ModWelderMk2", "Welder", 1, 3, loaded) == "Welder3Item", "a middle tier: the middle of the speeds");
             Check.That(ToolChoice.Pick("ModDrill", "HandDrill", 0, 3, loaded) == null, "no tool of the kind: none");
             Check.That(ToolChoice.KindOf("AngleGrinderItem", loaded) == "AngleGrinder" && ToolChoice.KindOf("Nope", loaded) == string.Empty, "a tool's kind");

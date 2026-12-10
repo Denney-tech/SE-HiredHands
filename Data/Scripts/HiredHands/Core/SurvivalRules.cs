@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace HiredHands.Core
@@ -216,7 +217,7 @@ namespace HiredHands.Core
 			if (need == Need.Radiation)
 				return value <= threshold / 2;
 			if (need == Need.Rest)
-				return value >= RestedAt;
+				return value >= Math.Max(RestedAt, threshold); // a threshold set above it: sleep past that too
 			if (step == CareStep.Block)
 				return value >= (need == Need.Health ? CareRules.HealedAt : FullAt);
 			return value >= threshold;

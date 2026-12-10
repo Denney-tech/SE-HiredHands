@@ -275,8 +275,11 @@ public partial class HiredHandsCrewActions
             ConsumeImplementation.Invoke(inventory, new object[] { (MyFixedPoint)1, (SerializableDefinitionId)id, character.EntityId });
         var name = MyDefinitionManager.Static.GetPhysicalItemDefinition(id)?.DisplayNameText ?? id.SubtypeName;
         ModLink.SendEvent(a.IdentityId, item.IsFood ? "ate" : "used", name);
-        if (item.IsFood)
-            ModLink.SendEvent(a.IdentityId, "meal", Morale.IsTreat(id.SubtypeName, a.Treats) ? "treat" : IsCooked(id) ? "cooked" : "ration");
+        // A configured treat counts for morale whatever it does most (a snack that is mostly energy); other items only
+        // as food.
+        bool treat = Morale.IsTreat(id.SubtypeName, a.Treats);
+        if (item.IsFood || treat)
+            ModLink.SendEvent(a.IdentityId, "meal", treat ? "treat" : IsCooked(id) ? "cooked" : "ration");
         return true;
     }
 
@@ -570,7 +573,7 @@ public partial class HiredHandsCrewActions
         foreach (var kind in Provisions.All)
         {
             var low = Provisions.Serves(kind).Where(n => levels.TryGetValue(n, out var l) && l != NeedLevel.Ok).ToList();
-            if (low.Count == 0 || KitCount(inventory, kind, fuel) > 0 || items.Any(kv => IsKitItem(kind, kv.Key, fuel)))
+            if (low.Count == 0 || items.Any(kv => IsKitItem(kind, kv.Key, fuel)) || (kind != KitItem.Meal && KitCount(inventory, kind, fuel) > 0))
                 continue;
             int want = KitWanted(crew, person, kind);
             var ids = offered.Where(id => IsKitItem(kind, id, fuel)).ToList();
@@ -579,14 +582,10 @@ public partial class HiredHandsCrewActions
             MyDefinitionId pick = ids[0];
             if (kind == KitItem.Meal)
             {
-                // What the low need wants: vanilla hunger the meal eaten whole at its threshold, iSurvival a drink or
-                // food for its lowest group.
-                var effects = ids.Select(EffectOf).ToList();
-                var meal = low.Contains(Need.Thirst) ? Consumables.Drink(effects, Math.Max(0, ReadVitals(person).Water))
-                    : low.Contains(Need.Diet) ? Consumables.DietMeal(effects, ReadVitals(person))
-                    : Consumables.Meal(effects, SurvivalRules.Threshold(Need.Food, crew.Survival, crew.InjuredPercent), 1, 0, false, true);
-                if (meal != null)
-                    pick = ids.First(id => id.ToString() == meal.Id);
+                var meal = MealToBring(crew, person, low, ids.Select(EffectOf).ToList());
+                if (meal == null)
+                    continue; // it carries what each low need wants, or nothing on offer helps
+                pick = ids.First(id => id.ToString() == meal.Id);
             }
             else if (!KitKinds.IsBottle(kind))
             {
@@ -595,6 +594,43 @@ public partial class HiredHandsCrewActions
 
             items.Add(new KeyValuePair<MyDefinitionId, int>(pick, want));
         }
+    }
+
+    /// <summary>The meal a supplier brings for the low needs, in turn: one each needs only when nothing carried serves
+    /// it (a drink for iSurvival's thirst, food for its lowest group, vanilla food eaten whole at its threshold); the
+    /// first such need something on offer helps. Null: none.</summary>
+    private static ItemEffect MealToBring(Assignment crew, MyCharacter person, List<Need> low, List<ItemEffect> offered)
+    {
+        var carried = Carried(person);
+        var v = ReadVitals(person);
+        double foodThreshold = SurvivalRules.Threshold(Need.Food, crew.Survival, crew.InjuredPercent);
+        foreach (var need in low)
+        {
+            ItemEffect meal;
+            switch (need)
+            {
+                case Need.Thirst:
+                    if (Consumables.Drink(carried, Math.Max(0, v.Water)) != null)
+                        continue;
+                    meal = Consumables.Drink(offered, Math.Max(0, v.Water));
+                    break;
+                case Need.Diet:
+                    if (Consumables.DietMeal(carried, v) != null)
+                        continue;
+                    meal = Consumables.DietMeal(offered, v);
+                    break;
+                default:
+                    if (carried.Any(i => i.Food > 0 && !i.Hurts))
+                        continue;
+                    meal = Consumables.Meal(offered, foodThreshold, 1, 0, false, true);
+                    break;
+            }
+
+            if (meal != null)
+                return meal;
+        }
+
+        return null;
     }
 
     // ---- The tree's Needs branch ----
@@ -895,9 +931,14 @@ public partial class HiredHandsCrewActions
         switch (m_careStep)
         {
             case CareStep.Stores:
-                TakeKit(a, character, block, m_careNeed);
-                FinishCare(a, true);
-                return MyBehaviorTreeState.SUCCESS;
+            {
+                // Nothing left to take (someone was quicker): not recovered, and this store is passed over for a while.
+                bool took = TakeKit(a, character, block, m_careNeed);
+                if (!took)
+                    m_noCareUntil[(m_careNeed, CareStep.Stores)] = Now + 30;
+                FinishCare(a, took);
+                return took ? MyBehaviorTreeState.SUCCESS : MyBehaviorTreeState.FAILURE;
+            }
             case CareStep.Shelter:
                 if (((IMyHazardReceiver)character.StatComp).CanBeAffected())
                 {
@@ -1008,31 +1049,38 @@ public partial class HiredHandsCrewActions
                 return CrewInventory.Nearest(blocks.Where(b => b is MyCockpit), from, b => StillUseful(a, b, need, step))
                     ?? CrewInventory.Nearest(blocks.Where(b => b is not MyCockpit), from, b => StillUseful(a, b, need, step));
             case CareStep.Stores:
+            {
                 var inventory = character.GetInventory();
+                var v = ReadVitals(character);
+                string fuel = FuelOf(character).SubtypeName;
                 return CrewInventory.Nearest(blocks.Where(b => CrewInventory.TakesDeposits(b) || b is MyCargoContainer), from,
-                    b => b.GetUserRelationToOwner(a.IdentityId).IsFriendly() && CrewInventory.InventoryOf(b)?.GetItems()
-                        .Any(i => ServesNeed(need, i.Content.GetId(), FuelOf(character).SubtypeName) && CrewInventory.Fits(inventory, i.Content.GetId()) > 0) == true);
+                    b => b.GetUserRelationToOwner(a.IdentityId).IsFriendly() && StoreServes(need, CrewInventory.InventoryOf(b), inventory, fuel, v));
+            }
             default:
                 return null;
         }
     }
 
-    /// <summary>Whether an item in the stores helps a need fetched from them: a meal for hunger, a drink for iSurvival's
-    /// thirst, food for its groups, a bottle of the gas.</summary>
-    private static bool ServesNeed(Need need, MyDefinitionId id, string fuel)
+    /// <summary>Whether a store holds something, with room in the pack, that helps a need fetched from there: a meal for
+    /// hunger, the drink <see cref="Consumables.Drink"/> or the food <see cref="Consumables.DietMeal"/> would choose for
+    /// iSurvival's thirst and lowest group (as the fetch itself does), a bottle of the gas.</summary>
+    private static bool StoreServes(Need need, MyInventory store, MyInventory pack, string fuel, Vitals v)
     {
+        if (store == null || pack == null)
+            return false;
+        var ids = store.GetItems().Select(i => i.Content.GetId()).Distinct().Where(id => CrewInventory.Fits(pack, id) > 0);
         switch (need)
         {
             case Need.Thirst:
-                return IsKitItem(KitItem.Meal, id) && EffectOf(id) is { Water: > 0, Hurts: false };
+                return Consumables.Drink(ids.Where(id => IsKitItem(KitItem.Meal, id)).Select(EffectOf), Math.Max(0, v.Water)) != null;
             case Need.Diet:
-                return IsKitItem(KitItem.Meal, id) && EffectOf(id) is { Diet: > 0, Hurts: false };
+                return Consumables.DietMeal(ids.Where(id => IsKitItem(KitItem.Meal, id)).Select(EffectOf), v) != null;
             case Need.Food:
-                return IsKitItem(KitItem.Meal, id);
+                return ids.Any(id => IsKitItem(KitItem.Meal, id));
             case Need.Oxygen:
-                return IsKitItem(KitItem.OxygenBottle, id);
+                return ids.Any(id => IsKitItem(KitItem.OxygenBottle, id));
             default:
-                return IsKitItem(KitItem.HydrogenBottle, id, fuel);
+                return ids.Any(id => IsKitItem(KitItem.HydrogenBottle, id, fuel));
         }
     }
 

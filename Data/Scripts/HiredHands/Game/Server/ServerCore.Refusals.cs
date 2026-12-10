@@ -23,11 +23,17 @@ namespace HiredHands.Game.Server
 				return null;
 			var box = grid.WorldAABB;
 			var found = new HashSet<IMyEntity>();
-			MyAPIGateway.Entities.GetEntities(found, e => e is IMyCharacter && ((IMyCharacter)e).IsBot && !e.MarkedForClose && box.Contains(e.GetPosition()) != ContainmentType.Disjoint);
+			MyAPIGateway.Entities.GetEntities(found, e => e is IMyCharacter && !e.MarkedForClose && box.Contains(e.GetPosition()) != ContainmentType.Disjoint);
+			// Not IMyCharacter.IsBot: a bot from the game's SpawnBot has no NPC identity, so the game calls it a player.
+			// A character is a bot unless a human player controls it.
+			var humans = new List<IMyPlayer>();
+			MyAPIGateway.Players.GetPlayers(humans, p => !p.IsBot);
 			foreach (var e in found)
 			{
 				long id = ((IMyCharacter)e).ControllerInfo != null ? ((IMyCharacter)e).ControllerInfo.ControllingIdentityId : 0;
-				var theirs = id != 0 ? MyAPIGateway.Session.Factions.TryGetPlayerFaction(id) : null;
+				if (id == 0 || humans.Exists(p => p.IdentityId == id))
+					continue;
+				var theirs = MyAPIGateway.Session.Factions.TryGetPlayerFaction(id);
 				if (theirs != null && (faction == null || theirs.FactionId != faction.FactionId))
 					return theirs.Tag;
 			}
@@ -74,8 +80,9 @@ namespace HiredHands.Game.Server
 		private void TellRefusal(CrewRecord r, string why)
 		{
 			Log.Info(why);
-			if (m_refusalTold.Add(r.Id + "|" + why))
-				NotifyFaction(r.FactionId, why);
+			// Marked told only once someone heard it: refused with the faction offline, it is news when one logs in.
+			if (!m_refusalTold.Contains(r.Id + "|" + why) && NotifyFaction(r.FactionId, why))
+				m_refusalTold.Add(r.Id + "|" + why);
 		}
 
 		/// <summary>The crew member spawned: a later refusal is news again.</summary>

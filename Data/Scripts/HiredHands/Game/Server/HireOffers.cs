@@ -24,12 +24,12 @@ namespace HiredHands.Game.Server
 		private readonly List<PendingHire> m_pending = new List<PendingHire>();
 		private readonly Random m_rng = new Random();
 		private MyDefinitionId m_contractDef;
+		/// <summary>The hook our current one hands other contracts to (restored on unload).</summary>
 		private Func<long, long, MyActivationCustomResults> m_previousCanActivate;
+
+		/// <summary>Our installed hook (<see cref="Wrap"/>).</summary>
 		private Func<long, long, MyActivationCustomResults> m_canActivate;
 		private bool m_started;
-
-		/// <summary>Set while our hook runs, so a chain that leads back to it ends instead of looping.</summary>
-		private bool m_inCanActivate;
 
 		/// <summary>Whether another mod's replacing our hook was logged.</summary>
 		private bool m_toldReplaced;
@@ -62,7 +62,7 @@ namespace HiredHands.Game.Server
 			}
 
 			m_previousCanActivate = cs.CustomCanActivateContract;
-			m_canActivate = CanActivate;
+			m_canActivate = Wrap(m_previousCanActivate);
 			cs.CustomCanActivateContract = m_canActivate;
 			cs.CustomActivateContract += OnActivate;
 			m_started = true;
@@ -81,8 +81,9 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>
-		/// Puts our contract hook back if another mod replaced it (mod compatibility, 2026-12-09), keeping theirs as the
-		/// one ours hands other contracts to, so both work. Logged once. Runs every minute.
+		/// Puts our contract hook back if another mod replaced it (mod compatibility, 2026-12-09): a new hook in front of
+		/// theirs, handing it other contracts, so both work. Theirs may hand on to our earlier hook, which keeps its own
+		/// predecessor, so every hook installed before stays in the chain. Logged once. Runs every minute.
 		/// </summary>
 		public void GuardHook()
 		{
@@ -90,6 +91,7 @@ namespace HiredHands.Game.Server
 			if (cs == null || cs.CustomCanActivateContract == m_canActivate)
 				return;
 			m_previousCanActivate = cs.CustomCanActivateContract;
+			m_canActivate = Wrap(m_previousCanActivate);
 			cs.CustomCanActivateContract = m_canActivate;
 			if (!m_toldReplaced)
 				Log.Info("Another mod replaced the hire contract hook; Hired Hands put its own back and hands other contracts to theirs.");
@@ -231,15 +233,33 @@ namespace HiredHands.Game.Server
 			return def.HasValue && def.Value.SubtypeName == ContractSubtype;
 		}
 
-		private MyActivationCustomResults CanActivate(long contractId, long identityId)
+		/// <summary>A hook that decides our contracts and hands others to <paramref name="previous"/>, fixed for good. Its
+		/// own flag ends a chain that comes back to this same hook instead of looping.</summary>
+		private Func<long, long, MyActivationCustomResults> Wrap(Func<long, long, MyActivationCustomResults> previous)
 		{
-			if (m_inCanActivate)
-				return MyActivationCustomResults.Success; // another mod's hook chained back to ours: the contract isn't ours
-			m_inCanActivate = true;
+			bool inside = false;
+			return (contractId, identityId) =>
+			{
+				if (inside)
+					return MyActivationCustomResults.Success; // a chain back to this hook: the contract isn't ours
+				inside = true;
+				try
+				{
+					return CanActivate(contractId, identityId, previous);
+				}
+				finally
+				{
+					inside = false;
+				}
+			};
+		}
+
+		private MyActivationCustomResults CanActivate(long contractId, long identityId, Func<long, long, MyActivationCustomResults> previous)
+		{
 			try
 			{
 				if (!IsOurs(contractId))
-					return m_previousCanActivate != null ? m_previousCanActivate(contractId, identityId) : MyActivationCustomResults.Success;
+					return previous != null ? previous(contractId, identityId) : MyActivationCustomResults.Success;
 				string problem = m_server.HireProblem(identityId, FindOffer(contractId));
 				if (problem == null)
 					return MyActivationCustomResults.Success;
@@ -250,10 +270,6 @@ namespace HiredHands.Game.Server
 			{
 				Log.Error("CanActivate", e);
 				return MyActivationCustomResults.Error_General;
-			}
-			finally
-			{
-				m_inCanActivate = false;
 			}
 		}
 

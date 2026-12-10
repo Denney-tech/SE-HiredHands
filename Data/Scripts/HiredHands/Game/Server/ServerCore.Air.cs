@@ -83,8 +83,15 @@ namespace HiredHands.Game.Server
 			var faction = MyAPIGateway.Session.Factions.TryGetFactionById(r.FactionId);
 			if (faction == null)
 				return;
-			SayReport(e);
 			var body = MyAPIGateway.Entities.GetEntityById(r.CharacterId) as IMyCharacter;
+			// Asked a moment ago: if the air came back meanwhile (a room refilled), it stays.
+			if (body != null && !body.IsDead && body.EnvironmentOxygenLevel >= m_settings.Survival.AirPercent / 100.0)
+			{
+				Log.Info(r.Name + " asked to stand by for want of air, but the air is back; it stays.");
+				return;
+			}
+
+			SayReport(e);
 			Untrack(r.CharacterId);
 			TakeBodyAway(r, faction, body);
 			r.State = CrewState.Standby;
