@@ -62,9 +62,9 @@ Follow the global rule on running games first.
 - Server code validates every client request with `Core/Rules`, never trusting the client's view.
 - Never kick a faction's last member or an identity the roster doesn't own (`FactionOps.Kick`).
 - In code and text, "Mercenary" means only the combat-squad role. Everything else is "crew" or "crew member".
-- **Git:** work on a branch and open a pull request into `main` (user, 2026-12-07); the user merges. `main` has no
-  protection yet: GitHub's free plan protects only public repos, so add it (PR required, no force pushes or deletion,
-  admins included) when the repo goes public at release.
+- **Git:** work on a branch and open a pull request into `main` (user, 2026-12-07); the user merges. The repo is
+  public since 2026-12-10, and `main` is protected (PR required with no approvals, no force pushes or deletion,
+  admins included), so nothing can be pushed to `main` directly.
 
 ## Open work
 - **Crew roles, the server plugin and SE Offline-Server:** the approved plan is .claude/docs/crew-roles-plan.md.
@@ -88,12 +88,13 @@ Follow the global rule on running games first.
   done 2026-11-28: the Miner role and crew field jobs (DESIGN.md "Field jobs"). Phase 11 done 2026-11-28: survival
   like players (DESIGN.md "Survival"). Phase 12 done 2026-12-03: the Chef (DESIGN.md "Chef"). Phase 13 done 2026-12-05: the Farmer, with
   hunting and gathering on away teams (DESIGN.md "Farmer"). Phase 14 Broker done 2026-12-06: away teams and home duties
-  (DESIGN.md "Broker"). Release prep done 2026-12-06 (private repo Denney-tech/SE-HiredHands; publishing waits on the user). Controls
+  (DESIGN.md "Broker"). Release prep done 2026-12-06; the repo Denney-tech/SE-HiredHands went public 2026-12-10. Controls
   on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Phase 15 Wages done 2026-12-07 (DESIGN.md "Wages"). Phase 16
   helmetless crew done 2026-12-08 (DESIGN.md "Helmetless crew"); the user's in-game test pass (TESTING.md) runs alongside.
   Mod compatibility done 2026-12-10 (PR #3; DESIGN.md "Mod compatibility", .claude/docs/mod-compat-plan.md).
-  Later, researched first: carrier fighters and RPG-style crew (the plan). RPG research, crew and players:
-  .claude/docs/rpg-research.md.
+  Later, researched first: carrier fighters. RPG-style crew moved to the separate mod Spacefarer
+  (`~/Projects/SE-Spacefarer`; research and plan in its .claude/docs/); Hired Hands integrates it once Spacefarer
+  reaches a milestone still to be set (crew-roles-plan.md, "RPG-style crew").
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario
   its own faction tag: one world holds the whole run, and a reused tag silently fails `CreateFaction`.

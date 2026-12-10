@@ -939,8 +939,13 @@ starts):
   credits on themselves: attributes and skills rise, gear improves, and they move to stronger models with skins
   that suit what they are good at (Phase 15's wages, experience and promotion are its first step). Models get a
   kind (human, droid and so on) that a crew member never leaves; within its kind it may change outfits through the
-  day, wearing a space suit only when it expects vacuum. Other mods' models need care here. Research started
-  2026-12-10, widened to players' progression and customization (user): `.claude/docs/rpg-research.md`.
+  day, wearing a space suit only when it expects vacuum. Other mods' models need care here.
+  - **Moved to Spacefarer** (user, 2026-12-10): the research (2026-12-10, widened to players' progression and
+    customization) led to a separate RPG mod with its own plugins, Spacefarer (`~/Projects/SE-Spacefarer`,
+    github.com/Denney-tech/SE-Spacefarer). Its research and plan are in that repo's `.claude/docs/research.md` and
+    `.claude/docs/plan.md`; it starts with modular gear and offers an API for other mods.
+  - **Integration waits on a Spacefarer milestone, to be set (TBD):** Hired Hands crew wear and earn Spacefarer gear
+    through its API once Spacefarer reaches that milestone. Until then nothing RPG-related is built here.
 - **Hiring by station type:** a station's type sets which roles it offers more of (mining: Miners; trading: Brokers;
   outposts: Mercenaries and Security), and a hire raises the player's reputation with that faction a little.
 
