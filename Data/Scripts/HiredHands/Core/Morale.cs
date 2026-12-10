@@ -77,11 +77,9 @@ namespace HiredHands.Core
 		/// <summary>The most work speed moves either way, in percent.</summary>
 		public const int MaxWorkPercent = 10;
 
-		/// <summary>Drinks and snacks crew buy for their breaks (Phase 15; user, 2026-12-07), by subtype.</summary>
-		private static readonly HashSet<string> Treats = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-		{
-			"ClangCola", "CosmicCoffee", "MealPack_FruitPastry",
-		};
+		/// <summary>Drinks and snacks crew buy for their breaks (Phase 15; user, 2026-12-07), by subtype: Settings.xml
+		/// Treats, these by default.</summary>
+		public static readonly string[] DefaultTreats = { "ClangCola", "CosmicCoffee", "MealPack_FruitPastry" };
 
 		public static int Clamp(int morale)
 		{
@@ -129,18 +127,45 @@ namespace HiredHands.Core
 			return (int)Math.Round(value * WorkPercent(morale) / 100.0);
 		}
 
-		/// <summary>Whether an item is a drink or snack for breaks.</summary>
+		/// <summary>Whether an item is a drink or snack for breaks, by the default list.</summary>
 		public static bool IsTreat(string subtype)
 		{
-			return !string.IsNullOrEmpty(subtype) && Treats.Contains(subtype);
+			return IsTreat(subtype, null);
 		}
 
-		/// <summary>The treat subtypes, for ordering.</summary>
-		public static List<string> TreatSubtypes()
+		/// <summary>Whether an item is one of <paramref name="treats"/> (the wire's ","-separated subtypes; empty: the
+		/// defaults).</summary>
+		public static bool IsTreat(string subtype, string treats)
 		{
-			var list = new List<string>(Treats);
+			if (string.IsNullOrEmpty(subtype))
+				return false;
+			foreach (string t in TreatSubtypes(treats))
+			{
+				if (string.Equals(t, subtype, StringComparison.OrdinalIgnoreCase))
+					return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>The treat subtypes, in order (empty <paramref name="treats"/>: the defaults).</summary>
+		public static List<string> TreatSubtypes(string treats = null)
+		{
+			var list = new List<string>();
+			foreach (string s in string.IsNullOrEmpty(treats) ? DefaultTreats : treats.Split(','))
+			{
+				if (s.Trim().Length > 0)
+					list.Add(s.Trim());
+			}
+
 			list.Sort(StringComparer.Ordinal);
 			return list;
+		}
+
+		/// <summary>The wire form of a treat list.</summary>
+		public static string JoinTreats(IEnumerable<string> treats)
+		{
+			return treats == null ? string.Empty : string.Join(",", treats);
 		}
 
 		/// <summary>What eating does to morale: a treat on a break, a cooked meal (one a loaded recipe makes), a ration.</summary>

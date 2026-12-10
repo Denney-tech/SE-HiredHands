@@ -82,9 +82,14 @@ public static class ModLink
         BrokerWatch.Clear();
         OrderWatch.Clear();
         PurseWatch.Clear();
+        KitItems.Clear();
+        CrewTools.Clear();
+        FieldVoxels.Clear();
+        ModNeedsWatch.Clear();
         OwnershipPass.Reset();
         Patches.WelderPatches.Clear();
         DoorControls.Clear();
+        Patches.ModelPatches.Clear();
     }
 
     private static void OnMessage(object payload)
@@ -96,7 +101,10 @@ public static class ModLink
                 if (!ModSeen)
                     Common.Logger.Info($"Hired Hands mod found (protocol {message.ProtocolVersion}, plugin speaks {PluginProtocol.Version})");
                 ModSeen = true;
-                MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.Ack(PluginVersion, Patches.BotRemovalPatches.RangeMeters));
+                MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToModChannel, PluginProtocol.Ack(PluginVersion, Patches.BotRemovalPatches.RangeMeters, Patches.ModelPatches.Patched));
+                break;
+            case PluginMessageKind.SpawnModel:
+                Patches.ModelPatches.Pick(message.BotSubtype, message.Model);
                 break;
             case PluginMessageKind.Assign:
                 CrewRegistry.Set(message.Assignment);

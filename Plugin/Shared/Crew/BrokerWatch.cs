@@ -350,18 +350,25 @@ public static class BrokerWatch
 
         int members = CrewRegistry.All.Count(x => x.LeaderIdentityId == t.A.LeaderIdentityId) + 1;
         var kit = t.A.Kit ?? new KitSettings();
-        foreach (var (id, per) in new[]
+        // Only what the station has on sale now (TryBuy's own test), so an empty offer of the best kind gives way.
+        var offers = new HashSet<MyDefinitionId>(t.Station.StoreItems.Where(i => i.StoreItemType == StoreItemTypes.Offer && i.IsActive && i.Amount > 0
+            && i.ItemType == ItemTypes.PhysicalItem && i.Item.HasValue).Select(i => (MyDefinitionId)i.Item.Value));
+        foreach (var (kind, per) in new[]
         {
-            (Item("ConsumableItem", "Medkit"), kit.Medkits),
-            (Item("ConsumableItem", "Powerkit"), kit.Powerkits),
-            (Item("ConsumableItem", "RadiationKit"), kit.RadiationKits),
-            (Item("OxygenContainerObject", "OxygenBottle"), kit.OxygenBottles),
-            (Item("GasContainerObject", "HydrogenBottle"), kit.HydrogenBottles),
+            (KitItem.Medkit, kit.Medkits),
+            (KitItem.Powerkit, kit.Powerkits),
+            (KitItem.RadiationKit, kit.RadiationKits),
+            (KitItem.OxygenBottle, kit.OxygenBottles),
+            (KitItem.HydrogenBottle, kit.HydrogenBottles),
         })
         {
-            int need = Brokerage.Need(per, members, t.Held(id));
+            // Any item of the kind counts as held; the best the station sells is bought (KitItems).
+            var ids = KitItems.Ranked(kind);
+            if (ids.Count == 0)
+                continue;
+            int need = Brokerage.Need(per, members, ids.Sum(t.Held));
             if (need > 0)
-                yield return (id, need);
+                yield return (ids.Where(offers.Contains).DefaultIfEmpty(ids[0]).First(), need);
         }
 
         foreach (var kv in TradeLists.ParseWants(t.A.Wants))

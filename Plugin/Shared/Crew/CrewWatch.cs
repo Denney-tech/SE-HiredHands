@@ -73,6 +73,15 @@ public static class CrewWatch
             Common.Logger.Error(e, "Purse watch failed");
         }
 
+        try
+        {
+            ModNeedsWatch.Update(now);
+        }
+        catch (Exception e)
+        {
+            Common.Logger.Error(e, "iSurvival's needs list failed");
+        }
+
         foreach (var pair in bots.GetAllBots())
         {
             if (pair.Value.BotActions is not HiredHandsCrewActions crew)

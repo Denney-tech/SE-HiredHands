@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using HiredHands.Core;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.Game.GameSystems;
@@ -17,6 +19,10 @@ internal static class FieldVoxels
 {
     /// <summary>A voxel this full or more is rock (the game's iso level is half of 255).</summary>
     private const byte Solid = 128;
+
+    private static HashSet<string> common;
+
+    private static HashSet<string> bulk;
 
     /// <summary>The planet whose gravity <paramref name="at"/> is in, or null (space, asteroids).</summary>
     public static MyPlanet PlanetAt(Vector3D at)
@@ -39,15 +45,43 @@ internal static class FieldVoxels
         return material == byte.MaxValue ? null : MyDefinitionManager.Static.GetVoxelMaterialDefinition(material)?.MinedOre;
     }
 
-    /// <summary>Whether a find is what the miner wants: the ore it names, or with none named any ore but stone and ice
-    /// (ice is found everywhere on some planets, so it is mined only when named).</summary>
+    public static void Clear()
+    {
+        common = null;
+        bulk = null;
+    }
+
+    /// <summary>Whether a find is what the miner wants: the ore it names, or with none named any deposit ore, not a
+    /// common one (<see cref="FieldRules.CommonOres"/>: stone, ice, a modded planet's ground), mined only when named.</summary>
     public static bool Wanted(string ore, string wanted)
     {
         if (string.IsNullOrEmpty(ore))
             return false;
         if (string.IsNullOrEmpty(wanted))
-            return ore != "Stone" && ore != "Ice";
+        {
+            Load();
+            return !common.Contains(ore);
+        }
+
         return string.Equals(ore, wanted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether an ore is only ever bulk rock (<see cref="FieldRules.BulkOres"/>), not worth a report.</summary>
+    public static bool IsBulk(string ore)
+    {
+        Load();
+        return bulk.Contains(ore);
+    }
+
+    private static void Load()
+    {
+        if (common != null)
+            return;
+        var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions().Select(m => new KeyValuePair<string, bool>(m.MinedOre, m.IsRare)).ToList();
+        common = FieldRules.CommonOres(materials);
+        bulk = FieldRules.BulkOres(materials);
+        common.Add("Stone"); // the game's own name for rock without a material
+        bulk.Add("Stone");
     }
 
     /// <summary>
@@ -123,7 +157,7 @@ internal static class FieldVoxels
         var distances = new Dictionary<string, double>();
         Scan(planet, from, radius, lod, (at, ore) =>
         {
-            if (string.IsNullOrEmpty(ore) || ore == "Stone")
+            if (string.IsNullOrEmpty(ore) || IsBulk(ore))
                 return true;
             double d = Vector3D.DistanceSquared(at, from);
             if (!distances.TryGetValue(ore, out var best) || d < best)

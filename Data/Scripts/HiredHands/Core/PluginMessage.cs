@@ -39,5 +39,14 @@ namespace HiredHands.Core
 
 		/// <summary>Air: the share of breathable air there (0 to 1).</summary>
 		public double Air;
+
+		/// <summary>Ack: the plugin answers SpawnModel.</summary>
+		public bool PicksModels;
+
+		/// <summary>SpawnModel: the bot definition's subtype.</summary>
+		public string BotSubtype = string.Empty;
+
+		/// <summary>SpawnModel: the character definition name to wear (empty: clear).</summary>
+		public string Model = string.Empty;
 	}
 }

@@ -228,13 +228,15 @@ load. Edit it while the world is not running.
 | MealsPerCrew | 4 | Meals a chef keeps in the cargo for each crew member on its grid (0–100) |
 | DeliveryFeePercent / DeliveryFeePerKm | 5 / 1 | A remote order's delivery fee: this share of the goods (0–100) plus these credits a km (0–10000); double for crew other than brokers |
 | DeliveryBaseSeconds / DeliveryKmPerMinute | 60 / 50 | A remote order arrives after these seconds (0–86400) plus a minute per this many km (1–1000000) |
-| Survival | EnergyPercent, OxygenPercent, HydrogenPercent 25; FoodPercent 30; RadiationPercent 40; AirPercent 60 | Below these shares (above, for radiation) a crew member sees to the need; below half of them (radiation: at 74.5 %, where it starts to hurt; air: at the game's 50 %) the need is critical (1–99). AirPercent is the air a crew member without a helmet needs to appear, walk somewhere or stay put |
+| Survival | EnergyPercent, OxygenPercent, HydrogenPercent 25; FoodPercent 30; RadiationPercent 40; AirPercent 60; ThirstPercent 30, DietPercent 30, RestPercent 25; ModNeeds true | Below these shares (above, for radiation) a crew member sees to the need; below half of them (radiation: at 74.5 %, where it starts to hurt; air: at the game's 50 %) the need is critical (1–99). AirPercent is the air a crew member without a helmet needs to appear, walk somewhere or stay put  ThirstPercent, DietPercent and RestPercent are iSurvival's water, lowest food group and fatigue; `ModNeeds` false keeps crew out of iSurvival's needs |
 | Kit | Meals 2, Medkits 1, OxygenBottles 1, HydrogenBottles 1, Powerkits 1, RadiationKits 1, Extras 4 | What each crew member keeps (bottles and the radiation kit only where those needs exist); quartermasters keep `Extras` more of everything, medics of radiation kits (a medic's medkits follow its tier's `Carry`) |
 | HireLeadersOnly / ManageLeadersOnly | false | Restrict hiring or managing to faction leaders |
 | ChatMessageSet | (empty) | What the crew say; empty keeps the default |
 | ChatGreetings / ChatBanter / ChatWorkReports | true | Which kinds of radio lines the crew send |
 | RedeployRangeMeters | 250 | How close any player must come to bring back a crew member on standby (50–20000). It takes effect only up to 150 m inside the range at which the game removes bots far from players: 400 m, so 250 m, unless the server plugin's `BotRemovalRangeMeters` raises it |
 | SkinModels | the player suits and the variety faces | Models besides the NPC suits that wear the tiers' skins (below) |
+| Treats | (empty: Clang Cola, Cosmic Coffee, the fruit pastry) | `<Subtype>` items that count as treats for morale |
+| KitchenBlocks | (empty) | `<Subtype>` names of modded blocks that count as kitchens; blocks named for a kitchen, and assemblers that make meals, count anyway |
 | Roles | every role | One `<Role Name="...">` per role, below |
 | ScenarioHooks | false | For the mod's automated tests only: leave it off |
 
@@ -324,7 +326,20 @@ need only once it falls below its threshold (`<Survival>` below):
 earlier version that still names the old `Mercenary` bot or the game's `NpcCombatWeapons` loadouts as defaults is
 moved to the new ones, with a line in the log.
 
-Crew count against the world's bot limit (**Total bot limit** in the world's advanced settings).
+Crew count against the world's bot limit (**Total bot limit** in the world's advanced settings). Other crew mods' bots count against it too; when
+the game refuses a spawn for the limit, or because another faction's squad holds the grid, the owner is told why.
+
+**Other mods.** With the server plugin, crew work with other mods' content as with the game's own:
+- **Items, tools, ores and blocks** are known by what they do, not by name: a modded medkit, bottle, welder,
+  kitchen fitting that makes meals, lying bed or water-making generator is used like the vanilla one.
+- **Other crew mods** (Living Crews, Controllable Crew, AiEnabled and any other allied bot) are crewmates: medics
+  treat them, quartermasters supply them, and crew greet them, knowing they won't answer. An AiEnabled bot waves
+  back. A tier may name another mod's bot definition; the crew member still gets a look its band allows.
+- **iSurvival:** crew live by its needs as players do (`Survival/ModNeeds`): they drink, eat for their lowest food
+  group, and sleep in a bed or cryopod when tired.
+- **Water Mod:** crew without a helmet keep their heads out of water, and nobody walks deeper than the water's
+  pressure allows.
+- **Daily Needs Survival Kit** isn't supported: it keeps one set of needs for every bot. Admins are told once.
 
 ## Radio lines, and adding your own
 

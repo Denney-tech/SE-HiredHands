@@ -1179,10 +1179,10 @@ public partial class HiredHandsCrewActions
         return theirs == null || factions.GetRelationBetweenFactions(mine.FactionId, theirs.FactionId).Item1 == MyRelationsBetweenFactions.Enemies;
     }
 
-    /// <summary>The tier's grinder: the assignment's FieldTool (Settings.xml).</summary>
+    /// <summary>The tier's grinder: the assignment's FieldTool (Settings.xml), else the loaded grinder for its tier.</summary>
     private static MyDefinitionId GrinderId(Assignment a)
     {
-        return new MyDefinitionId(typeof(MyObjectBuilder_PhysicalGunObject), string.IsNullOrEmpty(a.FieldTool) ? "AngleGrinderItem" : a.FieldTool);
+        return CrewTools.Tool(a.FieldTool, CrewTools.Grinder, a.Tier);
     }
 
     private static float GrindReach(Assignment a)

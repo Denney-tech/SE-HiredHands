@@ -27,7 +27,7 @@ namespace HiredHands.Game.Server
 
 		/// <summary>The item of a kit's kind to take next: the meal eaten whole at the food threshold, else the one that
 		/// does most for its need (any bottle).</summary>
-		private static bool PickKitItem(List<IMyInventory> stores, KitItem kind, double foodThreshold, HashSet<MyDefinitionId> tried, out MyDefinitionId pick)
+		private static bool PickKitItem(List<IMyInventory> stores, KitItem kind, string fuelGas, double foodThreshold, HashSet<MyDefinitionId> tried, out MyDefinitionId pick)
 		{
 			var effects = new List<ItemEffect>();
 			var ids = new Dictionary<string, MyDefinitionId>();
@@ -36,7 +36,7 @@ namespace HiredHands.Game.Server
 				foreach (var item in CrewBody.Items(s))
 				{
 					MyDefinitionId id = item.Type;
-					if (tried.Contains(id) || ids.ContainsKey(id.ToString()) || !CrewBody.IsKitItem(kind, id))
+					if (tried.Contains(id) || ids.ContainsKey(id.ToString()) || !CrewBody.IsKitItem(kind, id, fuelGas))
 						continue;
 					ids[id.ToString()] = id;
 					effects.Add(CrewBody.EffectOf(id));
@@ -49,7 +49,7 @@ namespace HiredHands.Game.Server
 			ItemEffect best = null;
 			if (kind == KitItem.Meal)
 				best = Consumables.Meal(effects, foodThreshold, 1, 0, false, true) ?? Consumables.Meal(effects, 0, 1, 0, false, false);
-			else if (kind != KitItem.OxygenBottle && kind != KitItem.HydrogenBottle)
+			else if (!KitKinds.IsBottle(kind))
 				best = Consumables.Kit(effects, Provisions.For(kind));
 			pick = ids[(best ?? effects[0]).Id];
 			return true;
@@ -241,12 +241,12 @@ namespace HiredHands.Game.Server
 			foreach (var kind in Provisions.All)
 			{
 				int wanted = Provisions.Wanted(kind, m_settings.Kit, r.Role, SurvivalRules.Applies(Provisions.For(kind), world, suit));
-				int missing = wanted - CrewBody.KitCount(body, kind);
+				int missing = wanted - CrewBody.KitCount(body, kind, suit.FuelGas);
 				var tried = new HashSet<MyDefinitionId>();
 				while (missing > 0)
 				{
 					MyDefinitionId pick;
-					if (!PickKitItem(stores, kind, foodThreshold, tried, out pick))
+					if (!PickKitItem(stores, kind, suit.FuelGas, foodThreshold, tried, out pick))
 						break;
 					tried.Add(pick);
 					missing -= Take(stores, body, pick, missing);

@@ -48,6 +48,11 @@ namespace HiredHands.Harness
             Check.Equal("Female", Looks.GenderOf(string.Empty, "Default_Astronaut_Female"), "also with no gender at all");
             Check.Equal("Male", Looks.GenderOf("Male", "Default_Astronaut"), "a male model stays Male");
             Check.Equal("Droid", Looks.GenderOf("Droid", "Default_Astronaut_Female"), "a gender a mod sets is kept");
+            Check.Equal("Female", Looks.GenderOf("Male", "ModRig", @"Models\Characters\ModFemale\Body.mwm", "Pilot", null), "a mod's woman on its own controller: the model file says female");
+            Check.Equal("Female", Looks.GenderOf(string.Empty, "ModRig", "Body.mwm", "Female Pilot", null), "or the name does");
+            Check.Equal("Female", Looks.GenderOf("Male", "ModRig", "Body.mwm", "Ranger", new[] { "Ranger" }), "Settings' FemaleModels names the rest");
+            Check.Equal("Male", Looks.GenderOf("Male", "ModRig", "Body.mwm", "Ranger", new[] { "Scout" }), "a model not listed stays Male");
+            Check.Equal("Droid", Looks.GenderOf("Droid", "ModRig", "Female.mwm", "Ranger", new[] { "Ranger" }), "a gender a mod sets is never overridden");
 
             var r = new CrewRecord { Name = "Ann" };
             string p = Rules.AirNote(r, "Astronaut_Nosuit", true, true);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace HiredHands.Core
@@ -30,6 +31,13 @@ namespace HiredHands.Core
 		/// where it waits).</summary>
 		public const string StayingAboardEvent = "staying-aboard";
 
+		/// <summary>Said when a helmetless crew member at critical air has nowhere with air to go and no door to shut: it
+		/// goes on standby, its body removed, until a spawn point has air (mod compatibility, user 2026-12-09).</summary>
+		public const string NoAirStandbyEvent = "no-air-standby";
+
+		/// <summary>Said when a crew member that went on standby for want of air comes back (detail: where).</summary>
+		public const string BackWithAirEvent = "back-with-air";
+
 		/// <summary>Energy and gas at a block are topped up to this; a medical room heals to <see cref="CareRules.HealedAt"/>.</summary>
 		public const double FullAt = 0.99;
 
@@ -50,8 +58,25 @@ namespace HiredHands.Core
 		/// <summary>Said when a starving crew member lies down in a bed or cryopod to wait for food (detail: where).</summary>
 		public const string StarvingEvent = "starving";
 
-		/// <summary>Said once when food turns low (<see cref="LowEvent"/> for <see cref="Need.Food"/>).</summary>
+		/// <summary>Said once when food turns low (<see cref="LowEvent"/> for <see cref="Need.Food"/>, and for
+		/// iSurvival's lowest food group).</summary>
 		public const string HungryEvent = "hungry";
+
+		/// <summary>Said once when iSurvival's Water turns low.</summary>
+		public const string ThirstyEvent = "thirsty";
+
+		/// <summary>Said once when iSurvival's Fatigue turns low.</summary>
+		public const string TiredEvent = "tired";
+
+		/// <summary>A crew member sleeps until its Fatigue is back to this.</summary>
+		public const double RestedAt = 0.9;
+
+		/// <summary>Crew don't eat into an iSurvival stomach this full.</summary>
+		public const double StomachFull = 0.9;
+
+		/// <summary>At the routine's meal, a body under iSurvival eats for its lowest group, or drinks, below this share
+		/// (its need is seen to at the threshold anyway; a meal tops it up).</summary>
+		public const double MealtimeBelow = 0.75;
 
 		/// <summary>How far a crew member goes for a refill block or a shelter.</summary>
 		public const double BlockRangeMeters = 150;
@@ -61,7 +86,17 @@ namespace HiredHands.Core
 		public const double ShelterRangeMeters = 1000;
 
 		/// <summary>Every need, most urgent first where two are equally bad: air first (no air kills in about 24 s).</summary>
-		public static readonly Need[] All = { Need.Air, Need.Health, Need.Energy, Need.Oxygen, Need.Hydrogen, Need.Food, Need.Radiation };
+		public static readonly Need[] All = { Need.Air, Need.Health, Need.Energy, Need.Oxygen, Need.Hydrogen, Need.Food, Need.Thirst, Need.Diet, Need.Radiation, Need.Rest };
+
+		/// <summary>Whether iSurvival counts a seat as a bed that mends Fatigue (its rule, read 2026-12-09): a cryopod,
+		/// or a block whose subtype names a bed or cryo.</summary>
+		public static bool SleepsIn(string subtype, bool cryo)
+		{
+			if (cryo)
+				return true;
+			string s = (subtype ?? string.Empty).ToLowerInvariant();
+			return s.Contains("bed") || s.Contains("cryo");
+		}
 
 		/// <summary>
 		/// Whether a need, low in a fight, makes a crew member fight defensively and fall back to recover (user,
@@ -69,7 +104,7 @@ namespace HiredHands.Core
 		/// </summary>
 		public static bool Retreats(Need need)
 		{
-			return need != Need.Hydrogen;
+			return need != Need.Hydrogen && need != Need.Rest;
 		}
 
 		/// <summary>Whether a crew member fights defensively now (no chasing, no seeking alerts; it still shoots what is in
@@ -112,6 +147,9 @@ namespace HiredHands.Core
 				case Need.Air: return world.Oxygen && suit.Breathes;
 				case Need.Hydrogen: return world.Jetpack && suit.HydrogenJetpack;
 				case Need.Food: return world.FoodRate > 0 && suit.HasFood;
+				case Need.Thirst: return world.ModNeeds && suit.HasWater;
+				case Need.Rest: return world.ModNeeds && suit.HasFatigue;
+				case Need.Diet: return world.ModNeeds && suit.HasDiet;
 				default: return world.Radiation && suit.HasRadiation;
 			}
 		}
@@ -138,6 +176,9 @@ namespace HiredHands.Core
 				case Need.Hydrogen: return s.HydrogenPercent / 100.0;
 				case Need.Food: return s.FoodPercent / 100.0;
 				case Need.Air: return s.AirPercent / 100.0;
+				case Need.Thirst: return s.ThirstPercent / 100.0;
+				case Need.Rest: return s.RestPercent / 100.0;
+				case Need.Diet: return s.DietPercent / 100.0;
 				default: return s.RadiationPercent / 100.0;
 			}
 		}
@@ -175,6 +216,8 @@ namespace HiredHands.Core
 				return true;
 			if (need == Need.Radiation)
 				return value <= threshold / 2;
+			if (need == Need.Rest)
+				return value >= Math.Max(RestedAt, threshold); // a threshold set above it: sleep past that too
 			if (step == CareStep.Block)
 				return value >= (need == Need.Health ? CareRules.HealedAt : FullAt);
 			return value >= threshold;
@@ -257,6 +300,19 @@ namespace HiredHands.Core
 					if (level == NeedLevel.Critical && !fighting)
 						steps.Add(CareStep.Rest);
 					break;
+				case Need.Thirst:
+				case Need.Diet:
+					// iSurvival: drink or eat what is carried, else fetch from the stores. Its hunger doesn't stop in a
+					// bed, so no resting it out.
+					steps.Add(CareStep.Eat);
+					if (walk)
+						steps.Add(CareStep.Stores);
+					break;
+				case Need.Rest:
+					// iSurvival's Fatigue comes back only in a bed or cryopod: sleep there, never in a fight.
+					if (!fighting)
+						steps.Add(CareStep.Rest);
+					break;
 				default:
 					// Oxygen and hydrogen: bottles in the inventory refill the suit by themselves (the game's own), so
 					// a low tank means none is left.
@@ -305,6 +361,9 @@ namespace HiredHands.Core
 				case Need.Oxygen: return "low-oxygen";
 				case Need.Hydrogen: return "low-hydrogen";
 				case Need.Food: return HungryEvent;
+				case Need.Diet: return HungryEvent;
+				case Need.Thirst: return ThirstyEvent;
+				case Need.Rest: return TiredEvent;
 				case Need.Radiation: return "irradiated";
 				case Need.Air: return ShortOfAirEvent;
 				default: return string.Empty;

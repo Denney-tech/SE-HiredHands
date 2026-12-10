@@ -314,8 +314,10 @@ namespace HiredHands.Game.Server
 			m_spawnCooldown[kit.EntityId] = m_tick + SpawnCooldownTicks;
 			var ch = characterId != 0 ? MyAPIGateway.Entities.GetEntityById(characterId) as IMyCharacter : null;
 			if (ch == null)
-				return "The game would not spawn " + r.Name + " (bot limit reached). Details are in SpaceEngineers.log.";
+				return Refusal(r, faction, null);
+			ForgetRefusals(r);
 
+			CheckModel(r, ch, model);
 			long botIdentity = IdentityOf(ch);
 			long placeholder = r.IdentityId;
 			r.State = CrewState.Deployed;
@@ -328,6 +330,7 @@ namespace HiredHands.Game.Server
 			RememberCrewIdentity(botIdentity);
 			Grace(r);
 			Track(ch);
+			BackWithAir(r, kit.CustomName);
 			ApplyColor(r, faction);
 			Dress(r, ch);
 			string missing = BotFactory.Equip(ch, r.Role, tier);

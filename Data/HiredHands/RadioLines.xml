@@ -85,6 +85,10 @@
         <Line Event="low-power" Text="Running on fumes. I'll top up and come back." />
         <Line Event="hungry" Text="Getting hungry. Down to {0}." />
         <Line Event="hungry" Text="Stomach's growling. I'll grab a bite." />
+        <Line Event="thirsty" Text="Throat's dry. Water's down to {0}." />
+        <Line Event="thirsty" Text="Need a drink. Back in a moment." />
+        <Line Event="tired" Text="Running on fumes here. {0} left in me." />
+        <Line Event="tired" Text="Can barely keep my eyes open. I need a bunk." />
         <Line Event="low-oxygen" Text="Oxygen at {0}. I need a refill." />
         <Line Event="low-oxygen" Text="Air's running low in this suit." />
         <Line Event="short-of-air" Text="Air is down to {0} in here. I need to breathe." />
@@ -93,6 +97,25 @@
         <Line Event="sealing" Text="Closing the {0}. We're losing air." />
         <Line Event="staying-aboard" Text="No helmet for out there. I'll wait at the {0}." />
         <Line Event="staying-aboard" Text="I'd choke out there. Holding at the {0}." />
+        <Line Event="no-air-standby" Text="There's no air anywhere I can reach. Pulling out until there is." />
+        <Line Event="no-air-standby" Text="Can't breathe and nowhere to go. I'm out until you've got air for me." />
+        <Line Event="back-with-air" Text="Air's back. Reporting in at the {0}." />
+        <Line Event="back-with-air" Text="Breathing again. Back on duty at the {0}." />
+        <Line Event="othercrew-lc" Text="Morning, {0}. Don't let me keep you from whatever it is you're doing." />
+        <Line Event="othercrew-lc" Text="{0}'s crew keeps to themselves. Fair enough." />
+        <Line Event="othercrew-lc" Text="Hey, {0}. Nod if you can hear me. ...I'll take that as a nod." />
+        <Line Event="othercrew-lc" Text="Living Crews types. All gestures, no small talk." />
+        <Line Event="othercrew-cc" Text="{0}, still not much of a talker, I see." />
+        <Line Event="othercrew-cc" Text="Your other crew's not much of a talker, boss." />
+        <Line Event="othercrew-cc" Text="Hello, {0}. Strong, silent type." />
+        <Line Event="othercrew-cc" Text="{0}'s working. I'll leave them to it." />
+        <Line Event="othercrew-ae" Text="Hey, {0}! Give us a wave." />
+        <Line Event="othercrew-ae" Text="Your robot's still not much of a talker, boss. Waves, though." />
+        <Line Event="othercrew-ae" Text="Morning, {0}. Yes, I'm talking to you." />
+        <Line Event="othercrew-ae" Text="{0}. You keep the beeping, I'll keep the talking." />
+        <Line Event="othercrew-bot" Text="Hello, {0}. ...Right. Never mind." />
+        <Line Event="othercrew-bot" Text="{0} doesn't say much. More than some, less than most." />
+        <Line Event="othercrew-bot" Text="Nice day for it, {0}. No? Suit yourself." />
         <Line Event="low-hydrogen" Text="Hydrogen at {0}. Jetpack will be dry soon." />
         <Line Event="low-hydrogen" Text="Tank's nearly out of hydrogen." />
         <Line Event="irradiated" Text="Radiation at {0}. I need to get out of this." />

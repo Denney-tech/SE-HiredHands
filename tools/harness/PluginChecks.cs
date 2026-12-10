@@ -21,13 +21,26 @@ namespace HiredHands.Harness
             var hello = PluginProtocol.Parse(PluginProtocol.Hello());
             Check.That(hello.Kind == PluginMessageKind.Hello && hello.ProtocolVersion == PluginProtocol.Version, "hello round trips");
 
-            var ack = PluginProtocol.Parse(PluginProtocol.Ack("1.2.3.4", 1500));
+            var ack = PluginProtocol.Parse(PluginProtocol.Ack("1.2.3.4", 1500, true));
             Check.That(ack.Kind == PluginMessageKind.Ack && ack.ProtocolVersion == PluginProtocol.Version && ack.PluginVersion == "1.2.3.4", "ack round trips");
             Check.Equal(1500, ack.BotRemovalRangeMeters, "ack carries the plugin's bot removal range");
             var oldLine = new System.Text.StringBuilder();
             TextCodec.Line(oldLine).Add("ack").Add(PluginProtocol.Version).Add("1.0");
             var oldAck = PluginProtocol.Parse(oldLine.ToString());
             Check.That(oldAck.Kind == PluginMessageKind.Ack && oldAck.BotRemovalRangeMeters == 0, "an ack without the range still parses, range 0");
+            Check.That(ack.PicksModels, "ack says the plugin picks models");
+            Check.That(!oldAck.PicksModels, "an older plugin's ack doesn't pick models");
+            var pick = PluginProtocol.Parse(PluginProtocol.SpawnModel("LivingCrewsHireMale", "Male Astronaut 1"));
+            Check.That(pick.Kind == PluginMessageKind.SpawnModel && pick.BotSubtype == "LivingCrewsHireMale" && pick.Model == "Male Astronaut 1", "a model pick round trips");
+            var clear = PluginProtocol.Parse(PluginProtocol.SpawnModel("LivingCrewsHireMale", string.Empty));
+            Check.That(clear.Kind == PluginMessageKind.SpawnModel && clear.Model == string.Empty, "an empty pick clears");
+            Check.That(PluginProtocol.Parse(PluginProtocol.SpawnModel(string.Empty, "X")).Kind == PluginMessageKind.Unknown, "a pick without a definition is ignored");
+            var picks = new PluginHandshake();
+            picks.OnAck(PluginProtocol.Version, "1.0", 0, true);
+            Check.That(picks.PicksModels, "a ready plugin that picks models is used for it");
+            var noPicks = new PluginHandshake();
+            noPicks.OnAck(PluginProtocol.Version + 1, "9.9", 0, true);
+            Check.That(!noPicks.PicksModels, "a mismatched plugin never picks models");
 
             var a = new Assignment
             {

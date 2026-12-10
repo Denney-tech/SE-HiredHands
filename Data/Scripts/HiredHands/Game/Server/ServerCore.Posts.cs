@@ -331,6 +331,14 @@ namespace HiredHands.Game.Server
 				return;
 			try
 			{
+				if (f[0] == TestHooks.TierBotTag && f.Length >= 4)
+				{
+					var tier = m_settings.Tier((CrewRole)TextCodec.ReadInt(f, 1), TextCodec.ReadInt(f, 2));
+					tier.BotSubtype = f[3];
+					Log.Info("Hook: tier " + tier.Name + " now spawns from HumanoidBot/" + f[3] + ".");
+					return;
+				}
+
 				long identity = TextCodec.ReadLong(f, 1);
 				if (f[0] == TestHooks.NewDayTag)
 				{

@@ -7,6 +7,7 @@ using Sandbox.ModAPI;
 using VRage;
 using VRage.Game;
 using VRage.Game.ModAPI;
+using VRage.ObjectBuilders;
 using VRageMath;
 
 namespace HiredHands.Game.Server
@@ -19,6 +20,10 @@ namespace HiredHands.Game.Server
 	/// keeps its full object builder and re-initialises the definition with a one-entry BotModels just for the spawn
 	/// call, then restores it. Spawning is synchronous on the update thread, so nothing else sees the swap. Each bot
 	/// subtype is looked up once, the first time a tier uses it.</para>
+	/// <para>Another mod's definition (a tier's BotSubtype may name one) has no builder here, so the server plugin picks
+	/// its model instead when it can (<see cref="PluginPicks"/>, mod compatibility 2026-12-09): the factory names the model
+	/// just before the spawn call and clears it after (<see cref="PickModel"/>). Without that plugin such a bot wears
+	/// whatever its definition rolls.</para>
 	/// <para>A definition on the plugin's <see cref="CrewBehavior"/> can't spawn without the plugin (the game's bot factory
 	/// knows no such behaviour), so then its <see cref="VanillaSuffix"/> twin on the vanilla combat tree spawns.</para>
 	/// </summary>
@@ -28,7 +33,12 @@ namespace HiredHands.Game.Server
 		public const string HumanoidSkeleton = "Humanoid";
 		public const string CrewBehavior = "HiredHandsCrew";
 		public const string VanillaSuffix = "_Vanilla";
-		public const string MedkitSubtype = "Medkit";
+
+		/// <summary>Whether the server plugin picks models for other mods' definitions now.</summary>
+		public Func<bool> PluginPicks;
+
+		/// <summary>Tells the plugin the model of the next bot sampled from a definition (empty: clear).</summary>
+		public Action<string, string> PickModel;
 
 		private readonly Dictionary<string, BotKind> m_kinds = new Dictionary<string, BotKind>();
 		private VRage.Game.MyObjectBuilder_Checkpoint.ModItem m_modItem;
@@ -117,15 +127,35 @@ namespace HiredHands.Game.Server
 				inventory.AddItems(1, tool);
 			}
 
-			if (role == CrewRole.Medic && tier.Carry > 0)
+			var medkitId = KitItems.Id(KitItem.Medkit);
+			if (role == CrewRole.Medic && tier.Carry > 0 && medkitId.HasValue)
 			{
-				var medkit = new MyObjectBuilder_ConsumableItem { SubtypeName = MedkitSubtype };
-				if (!inventory.CanItemsBeAdded(tier.Carry, medkit.GetId()))
+				// Whatever medkit is loaded (KitItems): the vanilla one, else a mod's.
+				var medkit = (MyObjectBuilder_PhysicalObject)MyObjectBuilderSerializer.CreateNewObject(medkitId.Value);
+				if (!inventory.CanItemsBeAdded(tier.Carry, medkitId.Value))
 					return tier.Carry + " medkits";
 				inventory.AddItems(tier.Carry, medkit);
 			}
 
 			return null;
+		}
+
+		/// <summary>The hand tools the game has loaded, with their kind and speed (<see cref="ToolChoice"/>).</summary>
+		public static List<ToolCandidate> LoadedTools()
+		{
+			var tools = new List<ToolCandidate>();
+			foreach (var d in MyDefinitionManager.Static.GetPhysicalItemDefinitions())
+			{
+				if (d.Id.TypeId != typeof(MyObjectBuilder_PhysicalGunObject) || !d.Public || !d.Enabled)
+					continue;
+				var hand = MyDefinitionManager.Static.TryGetHandItemForPhysicalItem(d.Id) as MyEngineerToolBaseDefinition;
+				if (hand == null)
+					continue;
+				string kind = hand.Id.TypeId.ToString().Replace("MyObjectBuilder_", string.Empty).Replace("Definition", string.Empty);
+				tools.Add(new ToolCandidate { Subtype = d.Id.SubtypeName, Kind = kind, Speed = hand.SpeedMultiplier });
+			}
+
+			return tools;
 		}
 
 		/// <summary>Keeps the chat set and logs every tier whose bot subtype is missing, so a typo shows at load.</summary>
@@ -146,12 +176,16 @@ namespace HiredHands.Game.Server
 						Log.Info(role.Name + " " + tier.Name + ": HumanoidBot/" + tier.BotSubtype + " needs the server plugin and has no " + VanillaSuffix + " twin; without the plugin it cannot spawn.");
 				}
 			}
+
+			ResolveTools(settings);
 		}
 
-		/// <summary>Whether a picked model can be applied to bots of this subtype (it is this mod's own definition).</summary>
+		/// <summary>Whether a picked model can be applied to bots of this subtype: this mod's own definition, or another
+		/// mod's while the plugin picks models.</summary>
 		public bool CanChooseModel(string botSubtype)
 		{
-			return Kind(botSubtype).Builder != null;
+			var kind = Kind(botSubtype);
+			return kind.Builder != null || (kind.Definition != null && Picks());
 		}
 
 		/// <summary>Spawns a bot of <paramref name="botSubtype"/> (its vanilla twin without the plugin) into the faction
@@ -166,13 +200,18 @@ namespace HiredHands.Game.Server
 				kind = Kind(botSubtype + VanillaSuffix);
 			if (kind.Definition == null || !MyAPIGateway.Session.TryGetComponentByInterfaceType(out spawner) || spawner == null)
 				return 0;
-			bool swapped = false;
+			bool swapped = false, picked = false;
 			model = Looks.ForSpawn(model);
 			if (kind.Builder != null && !string.IsNullOrEmpty(model) && IsHumanoidModel(model))
 			{
 				kind.Builder.BotModels = new[] { new MyObjectBuilder_AgentDefinition.BotModelEntry { Name = model, Weight = 1f } };
 				kind.Definition.Init(kind.Builder, kind.Definition.Context);
 				swapped = true;
+			}
+			else if (kind.Builder == null && !string.IsNullOrEmpty(model) && IsHumanoidModel(model) && Picks())
+			{
+				PickModel(kind.Id.SubtypeName, model);
+				picked = true;
 			}
 
 			try
@@ -186,7 +225,51 @@ namespace HiredHands.Game.Server
 					kind.Builder.BotModels = kind.OriginalModels;
 					kind.Definition.Init(kind.Builder, kind.Definition.Context);
 				}
+
+				if (picked)
+					PickModel(kind.Id.SubtypeName, string.Empty);
 			}
+		}
+
+		/// <summary>A tier's tool that isn't loaded (its mod was removed) becomes the loaded tool of the same kind at
+		/// the tier's place by speed, logged once (<see cref="ToolChoice"/>). The kind is that of the role's default
+		/// tool in the same slot.</summary>
+		private static void ResolveTools(Core.Settings settings)
+		{
+			var loaded = LoadedTools();
+			for (int i = 0; i < settings.Roles.Count; i++)
+			{
+				var role = settings.Roles[i];
+				var defaults = RoleSettings.Default((CrewRole)i).Tiers;
+				for (int j = 0; j < role.Tiers.Count; j++)
+				{
+					var tier = role.Tiers[j];
+					var dt = defaults.Count == 0 ? null : defaults[Math.Min(j, defaults.Count - 1)];
+					if (dt == null)
+						continue;
+					string where = role.Name + " " + tier.Name;
+					tier.Tool = ResolveTool(where, tier.Tool, dt.Tool, j, role.Tiers.Count, loaded);
+					tier.FieldTool = ResolveTool(where, tier.FieldTool, dt.FieldTool, j, role.Tiers.Count, loaded);
+				}
+			}
+		}
+
+		private static string ResolveTool(string where, string wanted, string usual, int tier, int tiers, List<ToolCandidate> loaded)
+		{
+			if (string.IsNullOrEmpty(wanted) || ToolChoice.KindOf(wanted, loaded).Length > 0)
+				return wanted;
+			string kind = ToolChoice.KindOf(usual, loaded);
+			if (kind.Length == 0)
+				kind = ToolChoice.VanillaKind(usual); // the default disabled by a mod: its kind by name
+			string pick = kind.Length == 0 ? null : ToolChoice.Pick(wanted, kind, tier, tiers, loaded);
+			if (pick == null)
+			{
+				Log.Info(where + ": tool " + wanted + " isn't loaded and no tool of its kind is; it carries none.");
+				return string.Empty;
+			}
+
+			Log.Info(where + ": tool " + wanted + " isn't loaded; carrying " + pick + " instead.");
+			return pick;
 		}
 
 		private static MyObjectBuilder_AgentDefinition ReadOwnBuilder(string subtype, VRage.Game.MyObjectBuilder_Checkpoint.ModItem modItem)
@@ -207,6 +290,11 @@ namespace HiredHands.Game.Server
 			}
 
 			return null;
+		}
+
+		private bool Picks()
+		{
+			return PluginPicks != null && PickModel != null && PluginPicks();
 		}
 
 		private BotKind Kind(string subtype)

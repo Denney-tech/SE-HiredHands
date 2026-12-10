@@ -39,6 +39,10 @@ namespace HiredHands.Game.Server
 		private readonly Dictionary<string, int> m_graceUntil = new Dictionary<string, int>();
 		private readonly Dictionary<long, int> m_spawnCooldown = new Dictionary<long, int>();
 		private readonly List<IMyPlayer> m_players = new List<IMyPlayer>();
+
+		/// <summary>Admins told this session about a mod crew aren't supported under.</summary>
+		private readonly HashSet<ulong> m_warnedAdmins = new HashSet<ulong>();
+
 		private readonly List<Action> m_nextTick = new List<Action>();
 		private readonly Announcements m_announcements = new Announcements();
 		private readonly RadioScan m_radio = new RadioScan();
@@ -47,6 +51,9 @@ namespace HiredHands.Game.Server
 		private readonly CrewIdentities m_crewIdentities = new CrewIdentities();
 		private readonly RadioBook m_radioBook = new RadioBook();
 		private readonly Dictionary<long, BanterClock> m_banter = new Dictionary<long, BanterClock>();
+
+		/// <summary>That warning (<see cref="ModConflicts"/>), or null when no such mod is loaded.</summary>
+		private string m_warnAdmins;
 		private RadioCatalog m_radioLines = new RadioCatalog();
 		private bool m_hooks;
 
@@ -103,6 +110,15 @@ namespace HiredHands.Game.Server
 		{
 			LoadSettings();
 			LoadRadioLines();
+			foreach (var mod in MyAPIGateway.Session.Mods)
+			{
+				if (mod.PublishedFileId == ModConflicts.DailyNeeds)
+				{
+					m_warnAdmins = ModConflicts.DailyNeedsWarning;
+					Log.Info(m_warnAdmins);
+				}
+			}
+
 			if (m_settings.ScenarioHooks)
 			{
 				MyAPIGateway.Utilities.RegisterMessageHandler(TestHooks.Channel, OnHook);
@@ -116,6 +132,10 @@ namespace HiredHands.Game.Server
 			m_ledger.Load(state);
 			m_memorial.Load(state);
 			m_bots.Init(m_settings, m_mod.ModItem);
+			ModelCatalog.FemaleModels = m_settings.FemaleModels;
+			PostBlocks.KitchenBlocks = string.Join(",", m_settings.KitchenBlocks);
+			m_bots.PluginPicks = () => m_plugin.Handshake.PicksModels;
+			m_bots.PickModel = m_plugin.PickModel;
 			m_offers.Start();
 			m_plugin.Start();
 			m_projections.Load(ReadWorldFile(ProjectionDesk.File));
@@ -139,6 +159,7 @@ namespace HiredHands.Game.Server
 		{
 			m_offers.Unload();
 			m_plugin.Unload();
+			KitItems.Clear();
 			if (m_hooks)
 				MyAPIGateway.Utilities.UnregisterMessageHandler(TestHooks.Channel, OnHook);
 			m_hooks = false;
@@ -189,6 +210,8 @@ namespace HiredHands.Game.Server
 					m_projections.OnPrompt(e, m_roster.FindByIdentity(e.IdentityId));
 				else if (e.EventName == PluginProtocol.EscortThreatEvent)
 					OnEscortThreat(e);
+				else if (e.EventName == SurvivalRules.NoAirStandbyEvent)
+					OnNoAirStandby(e);
 				else if (FieldRules.IsMarked(e.EventName))
 					OnFieldReport(e);
 				else
@@ -212,6 +235,11 @@ namespace HiredHands.Game.Server
 				if (!PluginReady)
 					CareTick();
 			}
+
+			if (m_tick % 3600 == 0)
+				m_offers.GuardHook();
+			if (m_warnAdmins != null && m_tick % 600 == 0)
+				WarnAdmins();
 
 			if (m_tick >= m_nextOfferRefresh)
 			{
@@ -277,18 +305,25 @@ namespace HiredHands.Game.Server
 			return r;
 		}
 
-		public void NotifyFaction(long factionId, string text)
+		/// <summary>Sends <paramref name="text"/> to the faction's connected players; whether anyone got it.</summary>
+		public bool NotifyFaction(long factionId, string text)
 		{
 			var faction = MyAPIGateway.Session.Factions.TryGetFactionById(factionId);
 			if (faction == null)
-				return;
+				return false;
 			m_players.Clear();
 			MyAPIGateway.Players.GetPlayers(m_players);
+			bool told = false;
 			foreach (var p in m_players)
 			{
 				if (!p.IsBot && faction.Members.ContainsKey(p.IdentityId))
+				{
 					Reply(p.SteamUserId, text);
+					told = true;
+				}
 			}
+
+			return told;
 		}
 
 		private static void ApplyColor(CrewRecord r, IMyFaction faction)
@@ -619,10 +654,18 @@ namespace HiredHands.Game.Server
 					{
 						ExecuteSquad(r, d, faction, body);
 					}
-					else if (TrySpawn(r, faction) == null)
+					else
 					{
-						m_announcements.Add(r.FactionId, faction.Tag, r.GridId, r.PostId, r.GridName, true, r.Name);
-						Log.Info(r.Name + " redeployed on " + r.GridName + ".");
+						string why = TrySpawn(r, faction);
+						if (why == null)
+						{
+							m_announcements.Add(r.FactionId, faction.Tag, r.GridId, r.PostId, r.GridName, true, r.Name);
+							Log.Info(r.Name + " redeployed on " + r.GridName + ".");
+						}
+						else if (why.StartsWith("The game would not spawn", System.StringComparison.Ordinal))
+						{
+							TellRefusal(r, why);
+						}
 					}
 
 					break;
@@ -701,8 +744,10 @@ namespace HiredHands.Game.Server
 			m_spawnCooldown[from.EntityId] = m_tick + SpawnCooldownTicks;
 			var ch = characterId != 0 ? MyAPIGateway.Entities.GetEntityById(characterId) as IMyCharacter : null;
 			if (ch == null)
-				return "The game would not spawn " + r.Name + " (bot limit reached, or this grid still has an NPC crew). Details are in SpaceEngineers.log.";
+				return Refusal(r, faction, post.CubeGrid);
+			ForgetRefusals(r);
 
+			CheckModel(r, ch, model);
 			long botIdentity = IdentityOf(ch);
 			long placeholder = r.IdentityId;
 			r.State = CrewState.Deployed;
@@ -727,6 +772,7 @@ namespace HiredHands.Game.Server
 			if (placeholder != 0 && placeholder != botIdentity)
 				FactionOps.Kick(faction, placeholder);
 			m_airTold.Remove(r.Id);
+			BackWithAir(r, from.CustomName);
 			Log.Info(r.Name + " appeared at " + from.CustomName + " (" + (seatAtHelm ? "seated at the helm" : from == bed ? "bed" : from == medical ? "medical" : "post") + ") for their post " + post.CustomName + ".");
 			return null;
 		}

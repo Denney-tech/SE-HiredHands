@@ -37,6 +37,25 @@ namespace HiredHands.Core
 			}
 		}
 
+		/// <summary>The needs an item serves: a meal also serves iSurvival's thirst and diet (mod compatibility,
+		/// 2026-12-09: its drinks and food are meals).</summary>
+		public static Need[] Serves(KitItem item)
+		{
+			return item == KitItem.Meal ? new[] { Need.Food, Need.Thirst, Need.Diet } : new[] { For(item) };
+		}
+
+		/// <summary>Whether a body keeps any of an item at all: one of the needs it serves applies.</summary>
+		public static bool Applies(KitItem item, SurvivalWorld world, SuitTraits suit)
+		{
+			foreach (var n in Serves(item))
+			{
+				if (SurvivalRules.Applies(n, world, suit))
+					return true;
+			}
+
+			return false;
+		}
+
 		/// <summary>How many of <paramref name="item"/> a crew member of <paramref name="role"/> keeps: none when its
 		/// need doesn't apply to it (<paramref name="applies"/>), else the kit's count plus the role's extras.</summary>
 		public static int Wanted(KitItem item, KitSettings kit, CrewRole role, bool applies)

@@ -118,7 +118,10 @@ public partial class HiredHandsCrewActions
         if (!m_ateThisMeal && a != null && character.StatComp != null)
         {
             var v = ReadVitals(character);
-            var meal = v.Food < 0 ? null : Consumables.Meal(Carried(character), v.Food, v.Health, SurvivalRules.Threshold(Need.Health, a.Survival, a.InjuredPercent), false, true);
+            // iSurvival: food for its lowest group, else (none carried, or no need) a drink.
+            var meal = v.Food >= 0 ? Consumables.Meal(Carried(character), v.Food, v.Health, SurvivalRules.Threshold(Need.Health, a.Survival, a.InjuredPercent), false, true)
+                : (v.Diet >= 0 && v.Diet < SurvivalRules.MealtimeBelow ? Consumables.DietMeal(Carried(character), v) : null)
+                    ?? (v.Water >= 0 && v.Water < SurvivalRules.MealtimeBelow ? Consumables.Drink(Carried(character), v.Water) : null);
             if (meal == null || Use(a, character, meal))
                 m_ateThisMeal = true;
         }
@@ -196,10 +199,26 @@ public partial class HiredHandsCrewActions
             return MyBehaviorTreeState.RUNNING;
         }
 
+        // Another crew mod's allied bot (user, 2026-12-09): a line written knowing it won't answer; an AiEnabled bot is
+        // asked to wave back, the nearest to an answer any of them allows.
+        var other = OtherBotToGreet(a, character, now);
+        if (other != null)
+        {
+            m_greetBook.Greeted(other.Value.IdentityId, now);
+            ModLink.SendEvent(a.IdentityId, OtherCrewRules.GreetEvent(other.Value.Kind), other.Value.Character.DisplayName, other.Value.Character.Gender);
+            OtherCrews.WaveBack(other.Value.Character);
+            if (character.Parent != null)
+                return MyBehaviorTreeState.FAILURE;
+            Bot.Navigation.AimAt(null, other.Value.Character.GetHeadMatrix(true).Translation);
+            PlayAnimation(character, Bot.HumanoidDefinition?.PlayerGreetingAnimation.String is string wave && wave.Length > 0 ? wave : "Wave");
+            m_socialUntil = now + EmoteSeconds;
+            return MyBehaviorTreeState.RUNNING;
+        }
+
         // A drink or snack it bought for its breaks (Phase 15; user, 2026-12-07).
         if (a.Activity == Routine.Lounge && now >= m_nextTreatAt && character.StatComp != null)
         {
-            var treat = Carried(character).FirstOrDefault(e => Morale.IsTreat(Subtype(e.Id)));
+            var treat = Carried(character).FirstOrDefault(e => Morale.IsTreat(Subtype(e.Id), a.Treats));
             if (treat != null && Use(a, character, treat))
                 m_nextTreatAt = now + TreatEverySeconds;
         }
@@ -245,6 +264,27 @@ public partial class HiredHandsCrewActions
         return true;
     }
 
+    /// <summary>The nearest allied bot of another crew mod within 10 m in sight this bot may greet now, or null.</summary>
+    private (MyCharacter Character, long IdentityId, OtherCrew Kind)? OtherBotToGreet(Assignment a, MyCharacter me, double now)
+    {
+        var head = me.GetHeadMatrix(true).Translation;
+        (MyCharacter, long, OtherCrew)? best = null;
+        double bestDistance = RoutineRules.GreetMeters;
+        foreach (var other in OtherCrews.AlliedNear(head, RoutineRules.GreetMeters, a.IdentityId))
+        {
+            if (!m_greetBook.CanGreet(other.IdentityId, now))
+                continue;
+            var theirs = other.Character.GetHeadMatrix(true).Translation;
+            double d = Vector3D.Distance(head, theirs);
+            if (d > bestDistance || !InSight(me, other.Character, head, theirs))
+                continue;
+            best = other;
+            bestDistance = d;
+        }
+
+        return best;
+    }
+
     /// <summary>The nearest faction player within 10 m in sight this bot may greet now, or null.</summary>
     private (MyCharacter Character, long IdentityId)? PlayerToGreet(Assignment a, MyCharacter me, double now)
     {
@@ -255,7 +295,7 @@ public partial class HiredHandsCrewActions
         double bestDistance = RoutineRules.GreetMeters;
         foreach (long member in faction.Members.Keys)
         {
-            if (member == a.IdentityId || !m_greetBook.CanGreet(member, now) || MySession.Static.Players.IdentityIsNpc(member)
+            if (member == a.IdentityId || !m_greetBook.CanGreet(member, now) || !OtherCrews.IsPlayer(member)
                 || MySession.Static.Players.TryGetIdentity(member)?.Character is not MyCharacter c || c.IsDead || c.MarkedForClose)
                 continue;
             var theirs = c.GetHeadMatrix(true).Translation;
@@ -318,7 +358,7 @@ public partial class HiredHandsCrewActions
     /// it, not anyone's post or bed, and open to it.</summary>
     private static bool IsRoutineSeatFree(MyCockpit seat, long identityId)
     {
-        if (seat.EnableShipControl || seat.Pilot != null || !seat.IsFunctional || !seat.HasPlayerAccess(identityId)
+        if (seat.EnableShipControl || CrewBlocks.IsBed(seat) || seat.Pilot != null || !seat.IsFunctional || !seat.HasPlayerAccess(identityId)
             || CrewRegistry.Reservations.IsHeldByOther(identityId, SeatKey(seat.EntityId), Now))
             return false;
         long id = seat.EntityId;
@@ -337,7 +377,7 @@ public partial class HiredHandsCrewActions
         {
             m_kitchens = new List<MySlimBlock>();
             foreach (var node in MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home))
-                m_kitchens.AddRange(node.GetBlocks().Where(b => !b.IsDestroyed && RoutineRules.IsKitchen(b.BlockDefinition.Id.SubtypeName)));
+                m_kitchens.AddRange(node.GetBlocks().Where(b => !b.IsDestroyed && CrewBlocks.IsKitchen(b.BlockDefinition, Assignment?.KitchenBlocks)));
             m_kitchensAt = Now;
         }
 

@@ -91,6 +91,7 @@ Follow the global rule on running games first.
   (DESIGN.md "Broker"). Release prep done 2026-12-06 (private repo Denney-tech/SE-HiredHands; publishing waits on the user). Controls
   on Rich HUD done 2026-12-06 (DESIGN.md "Controls"). Phase 15 Wages done 2026-12-07 (DESIGN.md "Wages"). Phase 16
   helmetless crew done 2026-12-08 (DESIGN.md "Helmetless crew"); the user's in-game test pass (TESTING.md) runs alongside.
+  Mod compatibility (branch `mod-compat`, approved 2026-12-09): .claude/docs/mod-compat-plan.md.
   Later, researched first: carrier fighters and RPG-style crew (the plan).
 - Scenarios that drive the mod's own server use the scenario hook (`Core/TestHooks`): `Run-Scenarios.ps1` turns on
   `ScenarioHooks` with `tools/scenarios/ScenarioSettings.xml` (SE Offline-Server `--world-file`). Give each scenario

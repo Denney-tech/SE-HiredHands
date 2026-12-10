@@ -48,6 +48,12 @@ public partial class HiredHandsCrewActions
 
     private bool m_airGoalBad;
 
+    private Vector3D m_deepGoal;
+
+    private double m_deepGoalAt = double.NegativeInfinity;
+
+    private bool m_deepGoalBad;
+
     /// <summary>
     /// The air there is to breathe at a point, as the game reckons it for a body there (UpdateOxygen): sitting in a
     /// pressurized seat, that seat's oxygen; in an airtight room of a grid, the room's level; else the room's
@@ -59,6 +65,8 @@ public partial class HiredHandsCrewActions
             return 1;
         if (seat != null && seat.BlockDefinition.IsPressurized)
             return seat.OxygenFillLevel;
+        if (WaterLink.Underwater(at))
+            return 0; // the Water Mod: no air under water (its oxygen rule; a head there drowns)
         double air = MyOxygenProviderSystem.GetOxygenInPoint(at);
         var box = new BoundingBoxD(at - 0.5, at + 0.5);
         s_airNear.Clear();
@@ -95,7 +103,31 @@ public partial class HiredHandsCrewActions
         }
 
         s_airNear.Clear();
+        if (seat == null && WaterLink.Underwater(WaterLink.Head(goal)))
+            return 0; // standing there, the head would be under water
         return AirAt(goal, seat);
+    }
+
+    /// <summary>
+    /// No walk takes any crew member, helmet or not, deeper into the Water Mod's water than its pressure allows
+    /// (<see cref="WaterRules.TooDeep"/>). Read again when the goal moves or every half second.
+    /// </summary>
+    private bool GoalTooDeep(Vector3D goal)
+    {
+        if (!WaterLink.Present)
+            return false;
+        bool moved = Vector3D.DistanceSquared(goal, m_deepGoal) > GoalAirMeters * GoalAirMeters;
+        if (moved || Now - m_deepGoalAt > GoalAirSeconds)
+        {
+            bool was = m_deepGoalBad && Vector3D.DistanceSquared(goal, m_deepGoal) <= 1;
+            m_deepGoal = goal;
+            m_deepGoalAt = Now;
+            m_deepGoalBad = WaterLink.TooDeep(goal);
+            if (m_deepGoalBad && !was)
+                Common.Logger.Info($"Crew {Assignment?.CrewId} won't walk to ({goal.X:0.0}, {goal.Y:0.0}, {goal.Z:0.0}): too deep under water");
+        }
+
+        return m_deepGoalBad;
     }
 
     /// <summary>Whether this body breathes the air around it (no helmet, oxygen on).</summary>
@@ -273,9 +305,10 @@ public partial class HiredHandsCrewActions
     /// <summary>
     /// With nowhere with air to go, a crew member without a helmet shuts the open doors that let its room's air out
     /// (user, 2026-12-07): by a button whose own action closes the door, else the door itself, within reach
-    /// (<see cref="DoorControls"/>). A vent can then fill the room again. Says "sealing" (detail: the door).
+    /// (<see cref="DoorControls"/>). A vent can then fill the room again. Says "sealing" (detail: the door). False when
+    /// there was no door to shut.
     /// </summary>
-    private void SealRoom(Assignment a, MyCharacter character)
+    private bool SealRoom(Assignment a, MyCharacter character)
     {
         var at = character.PositionComp.WorldAABB.Center;
         var box = new BoundingBoxD(at - 0.5, at + 0.5);
@@ -291,9 +324,11 @@ public partial class HiredHandsCrewActions
                     continue;
                 Common.Logger.Info($"Crew {a.CrewId} is short of air and shuts {door.DisplayNameText}");
                 ModLink.SendEvent(a.IdentityId, SurvivalRules.SealingEvent, door.DisplayNameText);
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 
     /// <summary>Whether a teleport spot leaves a breathing crew member without air (the stuck and left-behind moves

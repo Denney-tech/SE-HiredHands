@@ -24,6 +24,9 @@ namespace HiredHands.Game
 		private static readonly Dictionary<string, bool> s_air = new Dictionary<string, bool>();
 		private static readonly Dictionary<string, List<MyDefinitionId>> s_skins = new Dictionary<string, List<MyDefinitionId>>();
 
+		/// <summary>Settings' FemaleModels, set when the settings load (the server's; empty on clients).</summary>
+		public static ICollection<string> FemaleModels { get; set; }
+
 		/// <summary>Maximum health by model name, for the given models.</summary>
 		public static Dictionary<string, int> Healths(IEnumerable<string> models)
 		{
@@ -107,10 +110,11 @@ namespace HiredHands.Game
 			return c != null ? c.PressureLevelForLowDamage : 0;
 		}
 
-		/// <summary>The gender radio lines use for a model (see <see cref="Looks.GenderOf"/>).</summary>
+		/// <summary>The gender radio lines use for a model (see <see cref="Looks.GenderOf"/>); Settings' FemaleModels
+		/// (<see cref="FemaleModels"/>) names the women the definition doesn't mark.</summary>
 		public static string Gender(MyCharacterDefinition c)
 		{
-			return c == null ? string.Empty : Looks.GenderOf(c.Gender, c.AnimationController);
+			return c == null ? string.Empty : Looks.GenderOf(c.Gender, c.AnimationController, c.Model, c.Name, FemaleModels);
 		}
 
 		/// <summary>Whether the model's own container gives its body the NPC skin component (the NPC suits, the mod's).</summary>

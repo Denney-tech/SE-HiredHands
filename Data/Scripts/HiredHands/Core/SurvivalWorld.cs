@@ -7,5 +7,8 @@ namespace HiredHands.Core
 		public bool Jetpack = true;
 		public double FoodRate = 1;
 		public bool Radiation = true;
+
+		/// <summary>Crew live by another mod's needs (Settings Survival/ModNeeds: iSurvival drains them as players).</summary>
+		public bool ModNeeds = true;
 	}
 }

@@ -36,10 +36,6 @@ namespace HiredHands.Game.Server
 
 		private static readonly MyDefinitionId HydrogenId = new MyDefinitionId(typeof(MyObjectBuilder_GasProperties), "Hydrogen");
 
-		private static readonly MyDefinitionId OxygenBottle = new MyDefinitionId(typeof(MyObjectBuilder_OxygenContainerObject), "OxygenBottle");
-
-		private static readonly MyDefinitionId HydrogenBottle = new MyDefinitionId(typeof(MyObjectBuilder_GasContainerObject), "HydrogenBottle");
-
 		public static SurvivalWorld World()
 		{
 			var s = MyAPIGateway.Session.SessionSettings;
@@ -53,14 +49,28 @@ namespace HiredHands.Game.Server
 			var stats = Stats(c);
 			MyEntityStat stat;
 			var fuel = d != null && d.Jetpack != null && d.Jetpack.ThrustProperties != null ? d.Jetpack.ThrustProperties.FuelConverter : null;
+			var fuelGas = FuelOf(c);
 			return new SuitTraits
 			{
 				UsesOxygen = d != null && d.OxygenConsumption > 0 && HasTank(d, OxygenId),
-				HydrogenJetpack = fuel != null && (MyDefinitionId)fuel.FuelId == HydrogenId && HasTank(d, HydrogenId),
+				HydrogenJetpack = fuel != null && HasTank(d, fuelGas),
+				FuelGas = fuelGas.SubtypeName,
 				HasFood = stats != null && stats.TryGetStat(FoodStat, out stat),
 				HasRadiation = stats != null && stats.TryGetStat(RadiationStat, out stat),
 				UnlimitedEnergy = d == null || d.UnlimitedSuitEnergy,
 			};
+		}
+
+		/// <summary>The gas a body's jetpack burns: hydrogen, unless another mod's suit names another gas
+		/// (<see cref="Need.Hydrogen"/> is that fuel).</summary>
+		public static MyDefinitionId FuelOf(IMyCharacter c)
+		{
+			var d = c != null ? c.Definition as MyCharacterDefinition : null;
+			var fuel = d != null && d.Jetpack != null && d.Jetpack.ThrustProperties != null ? d.Jetpack.ThrustProperties.FuelConverter : null;
+			if (fuel == null)
+				return HydrogenId;
+			MyDefinitionId id = fuel.FuelId;
+			return id.TypeId == typeof(MyObjectBuilder_GasProperties) ? id : HydrogenId;
 		}
 
 		/// <summary>The body's levels as shares; <see cref="Vitals.None"/> for what it lacks.</summary>
@@ -72,7 +82,7 @@ namespace HiredHands.Game.Server
 				Health = Share(c, HealthStat),
 				Energy = suit.UnlimitedEnergy ? Vitals.None : c.SuitEnergyLevel,
 				Oxygen = suit.UsesOxygen ? c.GetSuitGasFillLevel(OxygenId) : Vitals.None,
-				Hydrogen = suit.HydrogenJetpack ? c.GetSuitGasFillLevel(HydrogenId) : Vitals.None,
+				Hydrogen = suit.HydrogenJetpack ? c.GetSuitGasFillLevel(FuelOf(c)) : Vitals.None,
 				Food = Share(c, FoodStat),
 				Radiation = Share(c, RadiationStat),
 				Immunity = Share(c, ImmunityStat),
@@ -166,7 +176,9 @@ namespace HiredHands.Game.Server
 		public static ItemEffect EffectOf(MyDefinitionId id)
 		{
 			var e = new ItemEffect { Id = id.ToString() };
-			var c = MyDefinitionManager.Static.GetPhysicalItemDefinition(id) as MyConsumableItemDefinition;
+			// TryGet: for a missing id the game's GetPhysicalItemDefinition hands back some other item's definition.
+			MyPhysicalItemDefinition item;
+			var c = MyDefinitionManager.Static.TryGetPhysicalItemDefinition(id, out item) ? item as MyConsumableItemDefinition : null;
 			if (c == null || c.Stats == null)
 				return e;
 			foreach (var s in c.Stats)
@@ -183,38 +195,35 @@ namespace HiredHands.Game.Server
 					e.Immunity += total;
 				else if (name == EnergyStat)
 					e.Energy += total;
+				else if (s.Name == "Water")
+					e.Water += total; // iSurvival's water and food groups (as the plugin reads them)
+				else if (s.Name == "EatCarbs")
+					e.Carbs += total;
+				else if (s.Name == "EatProtein")
+					e.Protein += total;
+				else if (s.Name == "EatVitamins")
+					e.Vitamins += total;
+				else if (s.Name == "EatFats")
+					e.Fats += total;
 			}
 
 			return e;
 		}
 
-		/// <summary>Whether an item is one of a kit's kind: a meal is any food that doesn't hurt, the kits go by what
-		/// they do, bottles by their gas.</summary>
-		public static bool IsKitItem(KitItem kind, MyDefinitionId id)
+		/// <summary>Whether an item is one of a kit's kind (<see cref="KitItems"/>): a meal is food that doesn't hurt,
+		/// the kits go by what they do most, bottles by their gas (the fuel bottle by <paramref name="fuelGas"/>).</summary>
+		public static bool IsKitItem(KitItem kind, MyDefinitionId id, string fuelGas = null)
 		{
-			if (kind == KitItem.OxygenBottle)
-				return id == OxygenBottle;
-			if (kind == KitItem.HydrogenBottle)
-				return id == HydrogenBottle;
-			if (id.TypeId != typeof(MyObjectBuilder_ConsumableItem))
-				return false;
-			var e = EffectOf(id);
-			switch (kind)
-			{
-				case KitItem.Meal: return e.IsFood && !e.Hurts;
-				case KitItem.Medkit: return !e.IsFood && e.Health > 0;
-				case KitItem.Powerkit: return !e.IsFood && e.Energy > 0;
-				default: return !e.IsFood && e.Radiation < 0;
-			}
+			return KitItems.Is(kind, id, fuelGas);
 		}
 
 		/// <summary>How many of a kit's kind an inventory holds (a bottle counts once whatever its fill).</summary>
-		public static int KitCount(IMyInventory inventory, KitItem kind)
+		public static int KitCount(IMyInventory inventory, KitItem kind, string fuelGas = null)
 		{
 			int n = 0;
 			foreach (var item in Items(inventory))
 			{
-				if (IsKitItem(kind, item.Type))
+				if (IsKitItem(kind, item.Type, fuelGas))
 					n += (int)item.Amount;
 			}
 

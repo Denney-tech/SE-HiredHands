@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HiredHands.Core;
+using Sandbox.Definitions;
 using Sandbox.ModAPI;
 using SpaceEngineers.Game.ModAPI;
 using VRage.Game;
@@ -17,21 +18,28 @@ namespace HiredHands.Game.Server
 		/// <summary>How many cells out from a block the stand-spot search goes.</summary>
 		private const int Reach = 3;
 
+		/// <summary>Whether an assembler definition makes meals, read once per definition.</summary>
+		private static readonly Dictionary<MyDefinitionId, bool> CooksMealsByDefinition = new Dictionary<MyDefinitionId, bool>();
+
+		/// <summary>Settings.xml KitchenBlocks, ","-separated (set at load).</summary>
+		public static string KitchenBlocks { get; set; }
+
 		public static PostKind Kind(IMyTerminalBlock block)
 		{
 			if (block == null)
 				return PostKind.None;
 			if (block is IMyProgrammableBlock || block is IMyTimerBlock || block.BlockDefinition.TypeIdString == "MyObjectBuilder_EventControllerBlock")
 				return PostKind.None;
-			if (block is IMyCryoChamber)
+			if (IsBed(block))
 				return PostKind.Bed;
 			IMyRespawnComponent respawn;
 			if (block.Components.TryGet(out respawn) && respawn != null)
 				return PostKind.Medical;
 			if (block is IMyRefinery)
 				return PostKind.Refinery;
-			// A Food Processor (an assembler) and the terminal kitchen blocks are a chef's (Phase 12).
-			if (RoutineRules.IsKitchen(block.BlockDefinition.SubtypeId))
+			// A Food Processor (an assembler) and the terminal kitchen blocks are a chef's (Phase 12); so is any
+			// assembler that makes meals, a mod's kitchen fitting say, whatever its name (mod compatibility).
+			if (RoutineRules.IsKitchen(block.BlockDefinition.SubtypeId, KitchenBlocks) || (block is IMyAssembler && CooksMeals(block)))
 				return PostKind.Kitchen;
 			// Farm plots and irrigation systems are a farmer's (Phase 13).
 			if (IsFarm(block))
@@ -54,13 +62,69 @@ namespace HiredHands.Game.Server
 		}
 
 		/// <summary>A farm plot (any block with farm plot logic, mods' too) or an irrigation system (an O2/H2 generator
-		/// type that makes water).</summary>
+		/// type whose definition says it makes water).</summary>
 		public static bool IsFarm(IMyTerminalBlock block)
 		{
 			IMyFarmPlotLogic plot;
 			if (block.Components.TryGet(out plot) && plot != null)
 				return true;
-			return block is IMyGasGenerator && block.BlockDefinition.SubtypeId.IndexOf("Irrigation", System.StringComparison.OrdinalIgnoreCase) >= 0;
+			if (!(block is IMyGasGenerator))
+				return false;
+			var generator = MyDefinitionManager.Static.GetCubeBlockDefinition(block.BlockDefinition) as MyOxygenGeneratorDefinition;
+			if (generator == null || generator.ProducedGases == null)
+				return false;
+			foreach (var gas in generator.ProducedGases)
+			{
+				if (gas.Id.SubtypeName == "Water")
+					return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>A bed: a cryo chamber (every vanilla bed is one) or a seat whose character animation lies the
+		/// character down (<see cref="PostRules.IsLyingPose"/>, a mod's bed built as a cockpit).</summary>
+		public static bool IsBed(IMyTerminalBlock block)
+		{
+			if (block is IMyCryoChamber)
+				return true;
+			if (!(block is IMyCockpit))
+				return false;
+			var cockpit = MyDefinitionManager.Static.GetCubeBlockDefinition(block.BlockDefinition) as MyCockpitDefinition;
+			return cockpit != null && PostRules.IsLyingPose(cockpit.CharacterAnimation);
+		}
+
+		/// <summary>Whether an assembler's blueprint classes hold a recipe that makes a meal (one result that is food
+		/// that doesn't hurt, from ingredients, as <see cref="MealNames"/> and the plugin's recipes read them).</summary>
+		public static bool CooksMeals(IMyTerminalBlock block)
+		{
+			MyDefinitionId id = block.BlockDefinition;
+			bool cooks;
+			if (CooksMealsByDefinition.TryGetValue(id, out cooks))
+				return cooks;
+			var assembler = MyDefinitionManager.Static.GetCubeBlockDefinition(id) as MyAssemblerDefinition;
+			if (assembler != null && assembler.BlueprintClasses != null)
+			{
+				foreach (var c in assembler.BlueprintClasses)
+				{
+					foreach (var b in c)
+					{
+						// As the plugin's recipes: one result, some ingredients, a meal.
+						if (b != null && b.Results != null && b.Results.Length == 1 && b.Prerequisites != null && b.Prerequisites.Length > 0
+							&& Cooking.Value(CrewBody.EffectOf(b.Results[0].Id)) > 0)
+						{
+							cooks = true;
+							break;
+						}
+					}
+
+					if (cooks)
+						break;
+				}
+			}
+
+			CooksMealsByDefinition[id] = cooks;
+			return cooks;
 		}
 
 		/// <summary>The block exists and is the faction's: owned by a member, or, with no owner (beds, couches and

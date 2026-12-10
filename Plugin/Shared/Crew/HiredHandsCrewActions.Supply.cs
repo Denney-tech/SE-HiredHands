@@ -44,10 +44,6 @@ public partial class HiredHandsCrewActions
 
     private static readonly MyStringHash FoodStat = MyStringHash.GetOrCompute("Food");
 
-    private static readonly MyDefinitionId Medkit = new(typeof(MyObjectBuilder_ConsumableItem), "Medkit");
-
-    private static readonly MyDefinitionId Powerkit = new(typeof(MyObjectBuilder_ConsumableItem), "Powerkit");
-
     /// <summary>This trip's jobs, in priority and walking order, each reserved.</summary>
     private readonly List<SupplyJob> m_trip = new();
 
@@ -522,21 +518,25 @@ public partial class HiredHandsCrewActions
                 job.Items.Add(new KeyValuePair<MyDefinitionId, int>(PickMagazine(magazines, inventory, sources), n));
         }
 
-        if (crew == null && MySession.Static.Players.IdentityIsNpc(identityId) == false)
+        if (crew == null)
         {
+            // A player, or another crew mod's allied bot: what its stats and suit actually use.
             var stats = person.StatComp;
-            AddKits(job, inventory, Offered(sources, helper), HealthStat, stats != null && stats.HealthRatio < SupplyRules.HealthLow, asked, Medkit);
-            AddKits(job, inventory, Offered(sources, helper), EnergyStat, person.SuitEnergyLevel < SupplyRules.EnergyLow, asked, Powerkit);
+            AddKits(job, inventory, Offered(sources, helper), KitItem.Medkit, stats != null && stats.HealthRatio < SupplyRules.HealthLow, asked);
+            if (!Traits(person).UnlimitedEnergy)
+                AddKits(job, inventory, Offered(sources, helper), KitItem.Powerkit, person.SuitEnergyLevel < SupplyRules.EnergyLow, asked);
             if (stats != null && stats.TryGetStat(FoodStat, out var food) && food.MaxValue > 0)
-                AddKits(job, inventory, Offered(sources, helper), FoodStat, food.Value / food.MaxValue < SupplyRules.FoodLow, asked, null);
+                AddKits(job, inventory, Offered(sources, helper), KitItem.Meal, food.Value / food.MaxValue < SupplyRules.FoodLow, asked);
         }
         else if (crew != null)
         {
             if (crew.Role == CrewRole.Medic)
             {
-                int n = SupplyRules.MedicTopUp(crew, CrewInventory.Count(inventory, Medkit));
-                if (n > 0)
-                    job.Items.Add(new KeyValuePair<MyDefinitionId, int>(Medkit, n));
+                int n = SupplyRules.MedicTopUp(crew, KitCount(inventory, KitItem.Medkit));
+                var medkit = Offered(sources, helper).Where(id => IsKitItem(KitItem.Medkit, id))
+                    .OrderByDescending(id => Consumables.Gain(EffectOf(id), Need.Health)).Cast<MyDefinitionId?>().FirstOrDefault() ?? KitItems.Id(KitItem.Medkit);
+                if (n > 0 && medkit.HasValue)
+                    job.Items.Add(new KeyValuePair<MyDefinitionId, int>(medkit.Value, n));
             }
 
             // Crew too (Phase 11): what a low need calls for and it doesn't carry, a kit's worth.
@@ -555,19 +555,22 @@ public partial class HiredHandsCrewActions
         return ids.Distinct().ToList();
     }
 
-    /// <summary>Adds kits for one need: the consumable on offer (<see cref="Offered"/>) with the biggest effect on
-    /// <paramref name="stat"/>, else <paramref name="fallback"/> (to queue or report; null: none).</summary>
-    private static void AddKits(SupplyJob job, MyInventory inventory, List<MyDefinitionId> offered, MyStringHash stat, bool low, bool asked, MyDefinitionId? fallback)
+    /// <summary>Adds kits of one kind (<see cref="KitItems"/>): the one on offer (<see cref="Offered"/>) that does most
+    /// for its need, else the kind's usual item (to queue or report; none for meals).</summary>
+    private static void AddKits(SupplyJob job, MyInventory inventory, List<MyDefinitionId> offered, KitItem kind, bool low, bool asked)
     {
-        int have = inventory.GetItems().Where(i => Effect(i.Content.GetId(), stat) > 0).Sum(i => (int)i.Amount);
+        // Meals counted for a person's food are what fills the Food stat (a mod's water-only drink isn't food).
+        int have = kind == KitItem.Meal
+            ? inventory.GetItems().Where(i => IsKitItem(kind, i.Content.GetId()) && EffectOf(i.Content.GetId()).Food > 0).Sum(i => (int)i.Amount)
+            : KitCount(inventory, kind);
         int n = SupplyRules.Kits(low, asked, have);
         if (n <= 0)
             return;
         MyDefinitionId? best = null;
         double bestEffect = 0;
-        foreach (var id in offered)
+        foreach (var id in offered.Where(id => IsKitItem(kind, id)))
         {
-            double effect = Effect(id, stat);
+            double effect = Consumables.Gain(EffectOf(id), Provisions.For(kind));
             if (effect > bestEffect)
             {
                 best = id;
@@ -575,18 +578,9 @@ public partial class HiredHandsCrewActions
             }
         }
 
-        var chosen = best ?? fallback;
+        var chosen = best ?? (kind == KitItem.Meal ? null : KitItems.Id(kind));
         if (chosen.HasValue)
             job.Items.Add(new KeyValuePair<MyDefinitionId, int>(chosen.Value, n));
-    }
-
-    /// <summary>How much a consumable raises a stat (value times duration); 0 for anything else.</summary>
-    private static double Effect(MyDefinitionId id, MyStringHash stat)
-    {
-        if (id.TypeId != typeof(MyObjectBuilder_ConsumableItem)
-            || MyDefinitionManager.Static.GetPhysicalItemDefinition(id) is not MyConsumableItemDefinition consumable || consumable.Stats == null)
-            return 0;
-        return consumable.Stats.Where(s => s.NameHash == stat && s.Value > 0).Sum(s => (double)s.Value * System.Math.Max(1, s.Time));
     }
 
     /// <summary>The magazine to bring for a gun: the kind they carry most of, else one a store holds, else its first.</summary>
@@ -617,15 +611,24 @@ public partial class HiredHandsCrewActions
         foreach (var grid in MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home))
             box.Include(grid.PositionComp.WorldAABB);
         box = box.GetInflated(SupplyRules.PersonRangeMeters);
+        var seen = new HashSet<long>();
         foreach (long member in faction.Members.Keys.ToList())
         {
             if (member == identityId || MySession.Static.Players.TryGetIdentity(member)?.Character is not MyCharacter character
                 || character.IsDead || character.MarkedForClose || (character.Parent != null && character.Parent is not MyCryoChamber)
                 || box.Contains(character.PositionComp.GetPosition()) == ContainmentType.Disjoint)
                 continue;
-            if (CrewRegistry.Get(member) == null && MySession.Static.Players.IdentityIsNpc(member))
-                continue; // another mod's NPC
-            yield return (character, member);
+            seen.Add(member);
+            yield return (character, member); // another mod's bot in our faction (Living Crews can) is a crewmate too
+        }
+
+        // Other crew mods' bots in a faction friendly to ours (mod compatibility, user 2026-12-09).
+        var center = box.Center;
+        foreach (var other in OtherCrews.AlliedNear(center, box.HalfExtents.Length(), identityId))
+        {
+            if (seen.Add(other.IdentityId) && (other.Character.Parent == null || other.Character.Parent is MyCryoChamber)
+                && box.Contains(other.Character.PositionComp.GetPosition()) != ContainmentType.Disjoint)
+                yield return (other.Character, other.IdentityId);
         }
     }
 

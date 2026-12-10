@@ -319,31 +319,37 @@ public static class OrderWatch
 
     private static void KitNeeds(MyCubeGrid home, Assignment a, List<Assignment> crew, List<Need> needs)
     {
-        var world = HiredHandsCrewActions.World();
         var sources = CrewInventory.Sources(home, a.IdentityId).Select(CrewInventory.InventoryOf).Where(i => i != null).ToList();
         var group = new HashSet<long>(MyCubeGridGroups.Static.Mechanical.GetGroupNodes(home).Select(g => g.EntityId));
-        foreach (var (kind, id) in new[]
+        var bodies = new List<(Assignment A, SuitTraits Traits)>();
+        foreach (var x in crew)
         {
-            (KitItem.Medkit, BrokerWatch.Item("ConsumableItem", "Medkit")),
-            (KitItem.Powerkit, BrokerWatch.Item("ConsumableItem", "Powerkit")),
-            (KitItem.OxygenBottle, BrokerWatch.Item("OxygenContainerObject", "OxygenBottle")),
-            (KitItem.HydrogenBottle, BrokerWatch.Item("GasContainerObject", "HydrogenBottle")),
-            (KitItem.RadiationKit, BrokerWatch.Item("ConsumableItem", "RadiationKit")),
-        })
-        {
-            int target = 0;
-            foreach (var x in crew)
-            {
-                var body = MySession.Static.Players.TryGetIdentity(x.IdentityId)?.Character;
-                if (body != null && !body.IsDead)
-                    target += Provisions.Wanted(kind, x.Kit, x.Role, SurvivalRules.Applies(Provisions.For(kind), world, HiredHandsCrewActions.Traits(body)));
-            }
+            var body = MySession.Static.Players.TryGetIdentity(x.IdentityId)?.Character;
+            if (body != null && !body.IsDead)
+                bodies.Add((x, HiredHandsCrewActions.Traits(body)));
+        }
 
-            int stored = sources.Sum(i => HiredHandsCrewActions.KitCount(i, kind));
-            int coming = InTransit.Where(d => group.Contains(d.HomeGridId) && HiredHandsCrewActions.IsKitItem(kind, d.Item)).Sum(d => d.Amount);
-            int n = Procurement.Lacking(target, stored, coming);
-            if (n > 0)
-                needs.Add(new Need { Kind = OrderKind.Kit, Ids = { id }, Amount = n });
+        foreach (var kind in Provisions.All.Where(k => k != KitItem.Meal))
+        {
+            // Fuel bottles by each suit's own fuel gas, apart (a mod's suit may burn another gas than hydrogen).
+            var gases = kind == KitItem.HydrogenBottle ? bodies.Select(b => b.Traits.FuelGas).Distinct().ToList() : new List<string> { null };
+            foreach (var gas in gases)
+            {
+                var ids = KitItems.Ranked(kind, gas);
+                if (ids.Count == 0)
+                    continue;
+                int target = bodies.Where(b => gas == null || b.Traits.FuelGas == gas)
+                    .Sum(b => Provisions.Wanted(kind, b.A.Kit, b.A.Role, Provisions.Applies(kind, HiredHandsCrewActions.World(b.A), b.Traits)));
+                int stored = sources.Sum(i => HiredHandsCrewActions.KitCount(i, kind, gas));
+                int coming = InTransit.Where(d => group.Contains(d.HomeGridId) && HiredHandsCrewActions.IsKitItem(kind, d.Item, gas)).Sum(d => d.Amount);
+                int n = Procurement.Lacking(target, stored, coming);
+                if (n > 0)
+                {
+                    var need = new Need { Kind = OrderKind.Kit, Amount = n };
+                    need.Ids.AddRange(ids);
+                    needs.Add(need);
+                }
+            }
         }
     }
 
