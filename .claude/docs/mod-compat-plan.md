@@ -1,4 +1,4 @@
-# Mod compatibility (branch `mod-compat`)
+# Mod compatibility (done; merged 2026-12-10 as PR #3)
 
 User decisions, 2026-12-09:
 - **Scope:** four groups.

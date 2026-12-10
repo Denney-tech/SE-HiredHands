@@ -5,7 +5,8 @@ each covers what later features build on, so stop at the first session that goes
 to do and what should happen.
 
 **Before you start**
-- The mod and the plugin are deployed (2026-12-07, with wages).
+- Deploy the current build first. The local copy dates from 2026-12-07 (wages) and lacks helmetless crew
+  (2026-12-08) and mod compatibility (2026-12-10).
 - Use a survival world with oxygen, hunger and economy stations on, Pulsar loaded with the Hired Hands plugin, and
   about 100,000 SC in the faction's balance. Add **Rich HUD Master** (Workshop 1965654081) to the world's mods: the
   local copy of Hired Hands doesn't pull it in the way the Workshop copy will.
@@ -174,3 +175,23 @@ to do and what should happen.
 - [ ] **Escort.**
   - Use **Lead my escort** on a Sergeant, on a real ship.
   - Expected: the perimeter and close guard look right while you walk and run.
+
+## Session 6: other mods (one world per mod, after the sessions above)
+
+- [ ] **iSurvival** (3362875472).
+  - Play a few in-game days with posted crew and meals in the stores.
+  - Expected: crew say "thirsty" and "tired", eat for their lowest food group, and sleep in a cryopod or a block
+    named bed or cryo. Nobody eats into a full stomach.
+  - With wages on, expected: crew buying their own kit pick food for their lowest group, not just the biggest pack.
+- [ ] **Water Mod** (2200451495).
+  - Post a helmetless crew member on a shore base.
+  - Expected: it keeps its head out of the water, and nobody walks deeper than is safe. A helmetless crew member
+    caught under water with no air near stands by and comes back on land.
+- [ ] **AiEnabled** (2596208372).
+  - Build an allied AiEnabled helper next to posted crew.
+  - Expected: crew greet it, it waves back, and the medic treats it when it is hurt.
+- [ ] **Living Crews** (3842780236) **and Controllable Crew** (3844192416).
+  - Put their bots near your crew.
+  - Expected: our crew greet them with one-sided lines, and the medic and quartermaster look after the allied ones.
+- [ ] **Another mod's bot definition.** Set a tier's `BotSubtype` to another mod's bot definition in Settings.xml.
+  - Expected: hires of that tier spawn the model the crew screen shows.

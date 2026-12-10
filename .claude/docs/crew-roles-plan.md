@@ -777,7 +777,7 @@ silently does nothing. So every assignment is recorded instead.
       `BrokerFillsAcquisition` (DESIGN.md "Broker"). The contract scenario found two engine traps, now handled: a bot's
       identity has no bank account, and the game's million-credit achievement check throws for a bot's account.
       Also done then: the quartermaster treating when no medic is free (`HH_PickPatientIfNoMedic`).
-15. **Wages** (later; user, 2026-12-03): crew are paid from the faction balance, partly in place of the hire price.
+15. **Wages** (user, 2026-12-03; built 2026-12-07): crew are paid from the faction balance, partly in place of the hire price.
     Wages affect whether crew stay (crew may quit). Crew order their own kits and supplies from their personal
     balance, while the broker buys for the faction.
     - **Also in Phase 15** (user, 2026-12-06):
@@ -837,8 +837,10 @@ silently does nothing. So every assignment is recorded instead.
     - **Before Phase 15** (user, 2026-12-06):
       - **Release prep:** git and a GitHub repo, the folder renamed to SE-HiredHands, a Workshop page and thumbnail,
         the plugin version in both places (`Version.Build.props` and the `Plugin.cs` attributes), and the PluginHub
-        and MagnetarHub listings, which build from a public GitHub repo.
-      - **An in-game test pass** from TESTING.md.
+        and MagnetarHub listings, which build from a public GitHub repo. Done 2026-12-06 (private repo
+        Denney-tech/SE-HiredHands); still open: the folder rename (the user's) and publishing, which waits on the
+        user.
+      - **An in-game test pass** from TESTING.md (open; the user's).
       - **Controls instead of chat commands** (after the two above; chat stays as a fallback):
         - **Talk to crew:** aim at a crew member and press F to open its screen or a quick menu. A living character
           has no use action in vanilla (`MyCharacter` as `IMyUseObject`: only dead bodies), so nothing clashes.
@@ -910,6 +912,10 @@ silently does nothing. So every assignment is recorded instead.
         vacuum (outside welds, airless field jobs, patients outside) are skipped.
       - **Threshold:** air below 60% is low (radio line, go to air); critical at the game's 50%, where damage
         starts. A Settings value like the other needs.
+17. **Mod compatibility** (user, 2026-12-09; done 2026-12-10, PR #3; DESIGN.md "Mod compatibility", plan and
+    research in `.claude/docs/mod-compat-plan.md`): other mods' bot definitions (the plugin picks the model), items
+    and blocks chosen by what they do, other crew mods as crewmates (Living Crews, Controllable Crew, AiEnabled),
+    iSurvival's needs, the Water Mod, and a warning for Daily Needs Survival Kit.
 
 **Later phases, after Wages and carrier fighters** (user, 2026-12-06; tiers, words and details decided when each
 starts):
@@ -924,20 +930,23 @@ starts):
   with a medkit. Death stays permanent after bleeding out, and in vacuum or explosions.
 - **Problems report:** `/hh problems` lists each blocked crew member and why (no parts, seeds or food, no bed, no
   station sells it); the crew board shows the same list.
-- **Compatibility research** against the Workshop versions that work at the time: AiEnabled (the same bot system),
-  Modular Encounters Systems (NPC spawns and stations), WeaponCore/CoreSystems (guards' weapons, quartermaster ammo)
-  and Nanobot Build and Repair (overlaps engineers).
+- **Compatibility research** against the Workshop versions that work at the time: Modular Encounters Systems (NPC
+  spawns and stations), WeaponCore/CoreSystems (guards' weapons, quartermaster ammo) and Nanobot Build and Repair
+  (overlaps engineers). AiEnabled was covered in Phase 17 (MES only loaded alongside it there).
 - **RPG-style crew** (user, 2026-12-07; researched first, a large change to the role and tier system): each crew
   member for hire has starting stats, skills and affinities and a growth cap, and gear that suits them (a fighter
   leans to Security or Mercenary kit, a scientist to farming or engineering). Once hired they spend experience and
   credits on themselves: attributes and skills rise, gear improves, and they move to stronger models with skins
   that suit what they are good at (Phase 15's wages, experience and promotion are its first step). Models get a
   kind (human, droid and so on) that a crew member never leaves; within its kind it may change outfits through the
-  day, wearing a space suit only when it expects vacuum. Other mods' models need care here.
+  day, wearing a space suit only when it expects vacuum. Other mods' models need care here. Research started
+  2026-12-10, widened to players' progression and customization (user): `.claude/docs/rpg-research.md`.
 - **Hiring by station type:** a station's type sets which roles it offers more of (mining: Miners; trading: Brokers;
   outposts: Mercenaries and Security), and a hire raises the player's reputation with that faction a little.
 
 ## Critical files (after the rename)
+As planned before Phase 1, kept for the record: several names changed while building (no `ModelGroups.cs`; health
+bands are `Core/HealthBand`). The code and DESIGN.md are the current layout.
 - **Mod Core** (`Data/Scripts/HiredHands/Core/`):
   - new: `Roles.cs`, `StandSpot.cs`, `ModelGroups.cs`, `Routine.cs` (shift schedule), `Assignment.cs` (registry
     codec), `Squad.cs` (orders, formation slots, rules), `PilotOrder.cs`;
