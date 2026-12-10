@@ -17,6 +17,17 @@ namespace HiredHands.Harness
             Refusals();
             NeedsPost();
             Water();
+            ModMealValue();
+        }
+
+        private static void ModMealValue()
+        {
+            Check.Section("compat: iSurvival's meals are worth cooking");
+            var carbs = new ItemEffect { Id = "MyObjectBuilder_ConsumableItem/Pasta", Carbs = 0.3 };
+            Check.That(Cooking.Value(carbs) > 0, "a meal of food groups only has a value, so its assembler is a kitchen");
+            var pack = new ItemEffect { Id = "MyObjectBuilder_ConsumableItem/Pack", Food = 0.4, Health = 0.1 };
+            Check.That(System.Math.Abs(Cooking.Value(pack) - 0.5) < 1e-9, "a vanilla meal keeps its value");
+            Check.That(Cooking.Value(new ItemEffect { Id = "x", Carbs = 0.3, Health = -0.1 }) == 0, "one that hurts is still worth nothing");
         }
 
         private static void Water()

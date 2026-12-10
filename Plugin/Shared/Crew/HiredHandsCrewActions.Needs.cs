@@ -933,11 +933,12 @@ public partial class HiredHandsCrewActions
             case CareStep.Stores:
             {
                 // Nothing left to take (someone was quicker): not recovered, and this store is passed over for a while.
-                bool took = TakeKit(a, character, block, m_careNeed);
-                if (!took)
+                // Only what serves the need counts as care: a medkit topped up on the way doesn't quench thirst.
+                TakeKit(a, character, block, out bool served, m_careNeed);
+                if (!served)
                     m_noCareUntil[(m_careNeed, CareStep.Stores)] = Now + 30;
-                FinishCare(a, took);
-                return took ? MyBehaviorTreeState.SUCCESS : MyBehaviorTreeState.FAILURE;
+                FinishCare(a, served);
+                return served ? MyBehaviorTreeState.SUCCESS : MyBehaviorTreeState.FAILURE;
             }
             case CareStep.Shelter:
                 if (((IMyHazardReceiver)character.StatComp).CanBeAffected())
@@ -1076,7 +1077,7 @@ public partial class HiredHandsCrewActions
             case Need.Diet:
                 return Consumables.DietMeal(ids.Where(id => IsKitItem(KitItem.Meal, id)).Select(EffectOf), v) != null;
             case Need.Food:
-                return ids.Any(id => IsKitItem(KitItem.Meal, id));
+                return ids.Any(id => ServesNeed(Need.Food, id, fuel));
             case Need.Oxygen:
                 return ids.Any(id => IsKitItem(KitItem.OxygenBottle, id));
             default:
@@ -1228,7 +1229,7 @@ public partial class HiredHandsCrewActions
         var character = Bot?.HumanoidEntity;
         if (a == null || character == null || m_store == null || AtStore() != MyBehaviorTreeState.SUCCESS)
             return MyBehaviorTreeState.FAILURE;
-        bool took = TakeKit(a, character, m_store);
+        bool took = TakeKit(a, character, m_store, out _);
         m_kitStore = null;
         m_store = null;
         return took ? MyBehaviorTreeState.SUCCESS : MyBehaviorTreeState.FAILURE;
@@ -1240,22 +1241,27 @@ public partial class HiredHandsCrewActions
 
     /// <summary>Moves what the kit lacks out of a store: meals that its crew member will eat whole at its threshold
     /// (<see cref="Consumables.Meal"/>; under iSurvival drinks and food by turns, <see cref="Consumables.KitMeals"/>),
-    /// bottles with gas, and the kits that do most. Fetching for iSurvival's thirst or diet (<paramref name="need"/>),
-    /// it takes one thing that serves it first, whatever the kit holds.</summary>
-    private static bool TakeKit(Assignment a, MyCharacter character, MyTerminalBlock store, Need need = Need.Health)
+    /// bottles with gas, and the kits that do most. Fetching for hunger, thirst or iSurvival's diet
+    /// (<paramref name="need"/>), it takes one thing that serves it first, whatever the kit holds (drinks filling the
+    /// kit's meals don't stop a hungry one fetching food). <paramref name="served"/>: something taken serves the need.</summary>
+    private static bool TakeKit(Assignment a, MyCharacter character, MyTerminalBlock store, out bool served, Need need = Need.Health)
     {
+        served = false;
         var from = CrewInventory.InventoryOf(store);
         var to = character.GetInventory();
         if (from == null || to == null)
             return false;
         var taken = new Dictionary<MyDefinitionId, int>();
         string fuel = FuelOf(character).SubtypeName;
-        if (need == Need.Thirst || need == Need.Diet)
+        if (need == Need.Thirst || need == Need.Diet || need == Need.Food)
         {
             var effects = from.GetItems().Select(i => i.Content.GetId()).Where(id => IsKitItem(KitItem.Meal, id) && CrewInventory.Fits(to, id) > 0)
                 .Distinct().Select(EffectOf).ToList();
             var v = ReadVitals(character);
-            var one = need == Need.Thirst ? Consumables.Drink(effects, Math.Max(0, v.Water)) : Consumables.DietMeal(effects, v);
+            double foodThreshold = SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent);
+            var one = need == Need.Thirst ? Consumables.Drink(effects, Math.Max(0, v.Water))
+                : need == Need.Diet ? Consumables.DietMeal(effects, v)
+                : Consumables.Meal(effects, Math.Max(0, v.Food), v.Health, SurvivalRules.Threshold(Need.Health, a.Survival, a.InjuredPercent), v.Food < foodThreshold / 2, false);
             if (one != null && MyDefinitionId.TryParse(one.Id, out var oneId) && CrewInventory.Move(from, to, oneId, 1) > 0)
                 taken[oneId] = 1;
         }
@@ -1303,7 +1309,27 @@ public partial class HiredHandsCrewActions
 
         if (taken.Count == 0)
             return false;
+        served = taken.Keys.Any(id => ServesNeed(need, id, fuel));
         ModLink.SendEvent(a.IdentityId, SurvivalRules.ResuppliedEvent, CrewInventory.Describe(taken) + " from " + store.DisplayNameText);
         return true;
+    }
+
+    /// <summary>Whether an item helps a need fetched from a store: a meal or drink that fills it (hunger by the Food
+    /// stat, so iSurvival's water-only drinks don't count), a bottle of the gas; anything for the rest.</summary>
+    private static bool ServesNeed(Need need, MyDefinitionId id, string fuel)
+    {
+        switch (need)
+        {
+            case Need.Food:
+            case Need.Thirst:
+            case Need.Diet:
+                return IsKitItem(KitItem.Meal, id) && Consumables.Gain(EffectOf(id), need) > 0;
+            case Need.Oxygen:
+                return IsKitItem(KitItem.OxygenBottle, id);
+            case Need.Hydrogen:
+                return IsKitItem(KitItem.HydrogenBottle, id, fuel);
+            default:
+                return true;
+        }
     }
 }

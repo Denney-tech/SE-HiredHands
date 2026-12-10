@@ -149,10 +149,14 @@ public static class PurseWatch
             bool thirst = SurvivalRules.Applies(Need.Thirst, world, traits), diet = SurvivalRules.Applies(Need.Diet, world, traits);
             if (kind == KitItem.Meal && (thirst || diet))
             {
-                // iSurvival: drinks and food for its lowest group bought apart, so one item doesn't fill the whole kit.
+                // iSurvival: drinks and food for its lowest group bought apart, so one item doesn't fill the whole kit;
+                // a body with Water but vanilla Food buys vanilla meals beside its drinks.
                 var v = HiredHandsCrewActions.ReadVitals(body);
-                var drinks = thirst ? ModMeals(true, v, a.Treats) : new List<MyDefinitionId>();
-                var foods = diet ? ModMeals(false, v, a.Treats) : new List<MyDefinitionId>();
+                bool both = thirst && diet;
+                var drinks = thirst ? ModMeals(true, both, v, a.Treats) : new List<MyDefinitionId>();
+                var foods = diet ? ModMeals(false, both, v, a.Treats)
+                    : SurvivalRules.Applies(Need.Food, world, traits) ? Meals(SurvivalRules.Threshold(Need.Food, a.Survival, a.InjuredPercent), a.Treats)
+                    : new List<MyDefinitionId>();
                 int forDrinks = drinks.Count == 0 ? 0 : foods.Count == 0 ? lacking : (lacking + 1) / 2;
                 if (forDrinks > 0)
                     wants.Add((drinks, forDrinks, purse));
@@ -179,7 +183,7 @@ public static class PurseWatch
         return wants;
     }
 
-    /// <summary>Meals for its kit: food that doesn't hurt. Those it can eat whole when hungry (at the food threshold,
+    /// <summary>Meals for its kit: food that fills the Food stat and doesn't hurt. Those it can eat whole when hungry (at the food threshold,
     /// the routine's rule) come first, the ones that feed most first among them; bigger meals follow, for when no
     /// station has one that fits.</summary>
     private static List<MyDefinitionId> Meals(double foodThreshold, string treats)
@@ -187,7 +191,7 @@ public static class PurseWatch
         return Sandbox.Definitions.MyDefinitionManager.Static.GetAllDefinitions()
             .OfType<Sandbox.Definitions.MyConsumableItemDefinition>()
             .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
-            .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats))
+            .Where(x => x.Effect != null && x.Effect.IsFood && x.Effect.Food > 0 && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats))
             .OrderByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold))
             .ThenByDescending(x => Cooking.EatenWhole(x.Effect, foodThreshold) ? x.Effect.Feeds : -x.Effect.Feeds)
             .Select(x => x.Id)
@@ -195,16 +199,18 @@ public static class PurseWatch
     }
 
     /// <summary>iSurvival's meals for its kit, nothing that hurts and no treat: drinks, the most water first, or food,
-    /// what adds most to its lowest group first (<see cref="Consumables.Lowest"/>), then the most in all.</summary>
-    private static List<MyDefinitionId> ModMeals(bool drinks, Vitals v, string treats)
+    /// what adds most to its lowest group first (<see cref="Consumables.Lowest"/>), then the most in all. Any item that
+    /// fills the need will do; only when both needs apply (<paramref name="both"/>) does each item go to the list of what
+    /// it does most, so the two lists don't buy the same thing.</summary>
+    private static List<MyDefinitionId> ModMeals(bool drinks, bool both, Vitals v, string treats)
     {
         var all = Sandbox.Definitions.MyDefinitionManager.Static.GetAllDefinitions()
             .OfType<Sandbox.Definitions.MyConsumableItemDefinition>()
             .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
             .Where(x => x.Effect != null && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats));
         return (drinks
-                ? all.Where(x => x.Effect.Water > 0 && x.Effect.Water >= x.Effect.Diet).OrderByDescending(x => x.Effect.Water)
-                : all.Where(x => x.Effect.Diet > 0 && x.Effect.Water < x.Effect.Diet).OrderByDescending(x => v.Diet >= 0 ? Consumables.Lowest(x.Effect, v) : 0)
+                ? all.Where(x => x.Effect.Water > 0 && (!both || x.Effect.Water >= x.Effect.Diet)).OrderByDescending(x => x.Effect.Water)
+                : all.Where(x => x.Effect.Diet > 0 && (!both || x.Effect.Water < x.Effect.Diet)).OrderByDescending(x => v.Diet >= 0 ? Consumables.Lowest(x.Effect, v) : 0)
                     .ThenByDescending(x => x.Effect.Diet))
             .Select(x => x.Id)
             .ToList();

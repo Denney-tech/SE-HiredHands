@@ -1258,7 +1258,7 @@ The user does all in-game testing. These gates run instead:
    the live reading, the assignment's AirPercent field, the air request and report, the model notes, the air wanted
    by damage level) (2026-12-09: 2103 checks), and mod compatibility (spawn models, kit kinds and tool tiers by
    definition, common and bulk ores, treats, kitchens and beds, other crews and refusals, the NEEDS list, iSurvival's
-   needs, drinks, diet meals and beds, the Water Mod's depth) (2026-12-10: 2202 checks).
+   needs, drinks, diet meals and beds, the Water Mod's depth) (2026-12-10: 2208 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`
@@ -1468,7 +1468,8 @@ The user does all in-game testing. These gates run instead:
      air, and a helmetless guard put there says so and stands by (`HelmetlessCrewKeepsOutOfWater`). This found that
      the game's `IsBot` is false for `SpawnBot` bots, that NPC relations go by each person's reputation, that
      `GetPhysicalItemDefinition` returns another item for a missing id, and that AiEnabled spawns nothing without
-     players.
+     players. The full suite then passed (87 in the main pass, every compat pass), after `DutyWatch` stopped picking
+     a watch about to go to its meal (posted scenarios had failed now and then, depending on the run's clock).
   Scenario notes: faction tags must be unique across the whole run (one world); `Walk` starts sampling afresh after a scenario wait (the "1.6 m jumps" were waits between walks);
    bots that stand in for players get an idle assignment, or the 2-minute removal pass takes them; the spawn kit is
    random, so the attack scenario hands its member a rifle (a pistol took too long).

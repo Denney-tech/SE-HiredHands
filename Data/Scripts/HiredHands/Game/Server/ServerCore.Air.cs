@@ -84,8 +84,12 @@ namespace HiredHands.Game.Server
 			if (faction == null)
 				return;
 			var body = MyAPIGateway.Entities.GetEntityById(r.CharacterId) as IMyCharacter;
-			// Asked a moment ago: if the air came back meanwhile (a room refilled), it stays.
-			if (body != null && !body.IsDead && body.EnvironmentOxygenLevel >= m_settings.Survival.AirPercent / 100.0)
+			// Asked a moment ago: unless the air is still at the level that hurts (as the plugin judged it: the
+			// definition's PressureLevelForLowDamage), it stays; a room that refills a little is enough.
+			var def = body == null ? null : body.Definition as Sandbox.Definitions.MyCharacterDefinition;
+			double damage = def == null ? 0 : def.PressureLevelForLowDamage;
+			double threshold = m_settings.Survival.AirPercent / 100.0;
+			if (body != null && !body.IsDead && SurvivalRules.Level(Need.Air, body.EnvironmentOxygenLevel, threshold, damage) != NeedLevel.Critical)
 			{
 				Log.Info(r.Name + " asked to stand by for want of air, but the air is back; it stays.");
 				return;

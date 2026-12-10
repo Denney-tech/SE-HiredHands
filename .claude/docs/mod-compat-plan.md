@@ -279,6 +279,11 @@ Plan:
   - **Water Mod:** no "surface or go ashore" walk. A helmetless crew member under water with no air block in reach
     stands by, which takes it out of the water. Its crush depth (`GetCrushDepth`) is a stub that returns 0, so the
     plugin works the pressure out from depth and gravity (`WaterRules`).
+  - **Scenario clock (found 2026-12-10):** posted scenarios on the mod's routine failed now and then in full runs
+    (the posted miner went to its meal mid-haul). The new scenarios had moved the run's clock. In a 120-minute
+    day each watch's duty comes in 20-minute pieces with 5-minute gaps, so about a fifth of the time no watch has
+    3 minutes of duty left. `ModHookScenario.DutyWatch` now picks the watch with the most duty left, and stretches
+    the test world's day when none has enough.
 
 ## Other crew mods (research, 2026-12-09, from their Workshop pages and code)
 

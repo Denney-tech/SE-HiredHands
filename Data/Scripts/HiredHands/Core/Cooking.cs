@@ -25,12 +25,13 @@ namespace HiredHands.Core
 		/// <summary>The prefix vanilla meal packs carry in their subtype.</summary>
 		private const string PackPrefix = "MealPack_";
 
-		/// <summary>What one meal is worth: what it feeds and heals; nothing for one that hurts or isn't food.</summary>
+		/// <summary>What one meal is worth: what it feeds (<see cref="ItemEffect.Feeds"/>: Food, and iSurvival's water
+		/// and food groups) and heals; nothing for one that hurts or isn't food.</summary>
 		public static double Value(ItemEffect meal)
 		{
 			if (meal == null || !meal.IsFood || meal.Hurts)
 				return 0;
-			return meal.Food + Math.Max(0, meal.Health);
+			return meal.Feeds + Math.Max(0, meal.Health);
 		}
 
 		/// <summary>Whether crew eat the meal whole at the food threshold: the routine's rule.</summary>
