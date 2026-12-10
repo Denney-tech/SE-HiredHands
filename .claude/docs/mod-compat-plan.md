@@ -258,7 +258,8 @@ Plan:
 - **iSurvival:** crew join by default (user).
 - **Built 2026-12-09/10, groups 3-5, with these changes to the plan:**
   - **Who is a player:** "has a Steam id" counted bots too, since a bot's player id carries the server's Steam id
-    with a serial above 0. A player is serial 0 (`OtherCrews.IsPlayer`).
+    with a serial above 0. A player is neither an NPC identity nor a bot's (serial above 0), so an identity with
+    no player id, like the scenarios' stand-in, still counts (`OtherCrews.IsPlayer`).
   - **Allies:** between a player faction and an NPC faction the game reckons each person's own reputation with the
     NPC faction (`MyIDModule.GetRelationPlayerPlayer`), not faction to faction. The medic uses the game's relation as
     it is; the scenario gives the crew member that standing.

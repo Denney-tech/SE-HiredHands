@@ -141,7 +141,9 @@ namespace HiredHands.Scenarios
         public override IEnumerable<int> Run()
         {
             var tablets = Id("RadiationReliefTablets");
-            if (MyDefinitionManager.Static.GetPhysicalItemDefinition(tablets) == null)
+            // TryGet: for a missing id the game's GetPhysicalItemDefinition hands back some other item's definition.
+            MyPhysicalItemDefinition loaded;
+            if (!MyDefinitionManager.Static.TryGetPhysicalItemDefinition(tablets, out loaded))
             {
                 Log("Aloe Vera Farming isn't loaded: this scenario runs in Run-Scenarios.ps1's Content pass.");
                 yield break;
@@ -325,14 +327,27 @@ namespace HiredHands.Scenarios
             // set down 3 m from the medic, in sight, for the greeting.
             // Greetings come from an idle crew member, so first it settles back at its post.
             yield return 600;
-            (m_helper.Parent as MyCockpit)?.RemovePilot();
-            yield return 10;
             var m = Station.Grid.WorldMatrix;
             var spot = Station.FloorSpot(Station.Grid.WorldToGridInteger(Character.PositionComp.GetPosition())) + (m.Right * 3);
-            m_helper.Teleport(MatrixD.CreateWorld(spot, -m.Right, m.Up));
-            Log("helper " + Vector3D.Distance(Character.PositionComp.GetPosition(), m_helper.PositionComp.GetPosition()).ToString("0.0") + " m from the medic");
-            foreach (var w in Walk(() => Has(OtherCrewRules.BotEvent), 1500))
-                yield return w;
+            for (int i = 0; i < 1500 && !Has(OtherCrewRules.BotEvent); i += 60)
+            {
+                // It goes back to bed now and then: out again, and beside the medic.
+                if (m_helper.Parent is MyCockpit bed)
+                {
+                    bed.RemovePilot();
+                    yield return 10;
+                }
+
+                if (Vector3D.Distance(m_helper.PositionComp.GetPosition(), spot) > 1)
+                {
+                    m_helper.Teleport(MatrixD.CreateWorld(spot, -m.Right, m.Up));
+                    Log("helper set down " + Vector3D.Distance(Character.PositionComp.GetPosition(), m_helper.PositionComp.GetPosition()).ToString("0.0") + " m from the medic");
+                }
+
+                foreach (var w in Walk(() => Has(OtherCrewRules.BotEvent), 60))
+                    yield return w;
+            }
+
             Check(Has(OtherCrewRules.BotEvent), "it greeted the bot with an other-bot line (" + Find(OtherCrewRules.BotEvent)?.Detail + ")");
             Check(!Events.Exists(e => e.EventName == "greeted" && e.Detail.Contains("Ally Bot")), "never as a player");
             Check(GameLogLines("[Hired Hands] ERROR").Count == 0, "the mod logged no errors");

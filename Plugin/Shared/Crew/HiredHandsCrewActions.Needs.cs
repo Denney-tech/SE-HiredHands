@@ -494,7 +494,8 @@ public partial class HiredHandsCrewActions
     internal static ItemEffect EffectOf(MyDefinitionId id)
     {
         var e = new ItemEffect { Id = id.ToString() };
-        if (MyDefinitionManager.Static.GetPhysicalItemDefinition(id) is not MyConsumableItemDefinition c || c.Stats == null)
+        // TryGet: for a missing id the game's GetPhysicalItemDefinition hands back some other item's definition.
+        if (!MyDefinitionManager.Static.TryGetPhysicalItemDefinition(id, out var d) || d is not MyConsumableItemDefinition c || c.Stats == null)
             return e;
         foreach (var s in c.Stats)
         {

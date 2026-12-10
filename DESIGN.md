@@ -1116,8 +1116,8 @@ Other mods' bots, items, blocks and survival rules work with the crew as the gam
 - **Other crew mods** (`Core/OtherCrewRules`, plugin `OtherCrews`): Living Crews, Controllable Crew and AiEnabled
   bots, and any other bot that isn't ours, are crewmates when the game calls them allies:
   - the medic treats them and the quartermaster supplies them;
-  - the routine greets them with a one-sided line per mod (`othercrew-*`), never as players (a player is serial 0 of
-    a Steam id);
+  - the routine greets them with a one-sided line per mod (`othercrew-*`), never as players (a player is neither an NPC
+    identity nor a bot's, whose player id has a serial above 0);
   - an allied AiEnabled bot waves back through AiEnabled's API (`Perform`).
   - A spawn the game refuses (the shared bot limit, another faction's squad on the grid) tells the owner once why.
   - The hire contract hook is checked every minute and chained if another mod replaced it.
@@ -1256,7 +1256,9 @@ The user does all in-game testing. These gates run instead:
    summary, the memorial, mood lines, the record, assignment and view fields, the screen's wage line)
    (2026-12-07: 2034 checks), and helmetless crew (when Air applies, its threshold, levels and care step, going alone,
    the live reading, the assignment's AirPercent field, the air request and report, the model notes, the air wanted
-   by damage level) (2026-12-09: 2103 checks).
+   by damage level) (2026-12-09: 2103 checks), and mod compatibility (spawn models, kit kinds and tool tiers by
+   definition, common and bulk ores, treats, kitchens and beds, other crews and refusals, the NEEDS list, iSurvival's
+   needs, drinks, diet meals and beds, the Water Mod's depth) (2026-12-10: 2202 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`
@@ -1456,6 +1458,17 @@ The user does all in-game testing. These gates run instead:
      tank in a room full of air is never chosen for a recharge (`HelmetlessCrewSkipsEmptySeat`). This found that the
      old choice picked that seat again and again, each time refusing the walk to it, because a room's air never fills
      a seat's tank in space.
+   - (2026-12-10) mod compatibility, each with real Workshop mods in a pass of its own: a tier naming Living Crews'
+     definition wears the rolled model (`OutsideDefinitionWearsPick`); a helmetless guard in a breached room with
+     nowhere to breathe stands by (`HelmetlessCrewStandsByWithoutAir`); Aloe's tablets are a radiation kit
+     (`CrewUseModdedKits`); a chef cooks at DLC Food Block Expansion's Macrowave (`ChefUsesConvertedKitchen`); a medic
+     treats a friendly NPC faction's bot, in the bed it lay down in, and crew greet it as another crew's bot
+     (`OtherCrewsAreCrewmates`); under iSurvival crew are listed on its NEEDS channel, eat for their lowest group, say
+     "thirsty" and sleep when tired (`CrewLiveUnderISurvival`); with the Water Mod's sea a head under water has no
+     air, and a helmetless guard put there says so and stands by (`HelmetlessCrewKeepsOutOfWater`). This found that
+     the game's `IsBot` is false for `SpawnBot` bots, that NPC relations go by each person's reputation, that
+     `GetPhysicalItemDefinition` returns another item for a missing id, and that AiEnabled spawns nothing without
+     players.
   Scenario notes: faction tags must be unique across the whole run (one world); `Walk` starts sampling afresh after a scenario wait (the "1.6 m jumps" were waits between walks);
    bots that stand in for players get an idle assignment, or the 2-minute removal pass takes them; the spawn kit is
    random, so the attack scenario hands its member a rifle (a pistol took too long).

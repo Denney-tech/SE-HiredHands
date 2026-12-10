@@ -58,11 +58,14 @@ internal static class OtherCrews
         aiEnabledPerform = null;
     }
 
-    /// <summary>A player: a person's own identity, serial 0 of a Steam id (a bot's player id carries the server's Steam
-    /// id with a serial above 0). Other mods' bots are never greeted or billed as players.</summary>
+    /// <summary>A player: not an NPC identity and not a bot's. A bot's player id has a serial above 0 (ours and the
+    /// game's SpawnBot alike, whose identities the game doesn't count as NPC ones); a person's is serial 0. Other mods'
+    /// bots are never greeted or billed as players.</summary>
     public static bool IsPlayer(long identityId)
     {
-        return identityId != 0 && MySession.Static.Players.TryGetPlayerId(identityId, out var id) && id.SteamId != 0 && id.SerialId == 0;
+        if (identityId == 0 || MySession.Static.Players.IdentityIsNpc(identityId))
+            return false;
+        return !MySession.Static.Players.TryGetPlayerId(identityId, out var id) || id.SerialId == 0;
     }
 
     /// <summary>Whose a character is (<see cref="OtherCrew.None"/> for a player or one of ours).</summary>
