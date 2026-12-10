@@ -234,7 +234,8 @@ public static class PurseWatch
             return;
         }
 
-        int buy = Consumables.DietFoodToBuy(forFoods, heldFood, foods.Select(HiredHandsCrewActions.EffectOf), v);
+        // Whether the lowest group is covered goes by all carried food, a mixed item counted as a drink included.
+        int buy = Consumables.DietFoodToBuy(forFoods, heldFood.Count, heldFood.Concat(shared), foods.Select(HiredHandsCrewActions.EffectOf), v);
         if (buy <= 0)
             return;
         // Over the half: only what adds to the lowest group.

@@ -332,13 +332,15 @@ namespace HiredHands.Harness
             Check.Equal("Greens,Lean", string.Join(",", Consumables.DietShopping(new[] { lean, greens }, low).Select(i => i.Id)),
                 "nothing for carbs on offer: the next best group");
             var offer = new[] { pasta, lean };
-            Check.Equal(2, Consumables.DietFoodToBuy(2, new ItemEffect[0], offer, low), "an empty half buys its share");
-            Check.Equal(1, Consumables.DietFoodToBuy(2, new[] { lean, lean }, offer, low), "a full half of protein buys one for carbs");
-            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean, pasta }, offer, low), "and then nothing: carbs are covered");
-            Check.Equal(1, Consumables.DietFoodToBuy(2, new[] { lean, lean, greens }, offer, low), "still nothing for carbs: one more");
-            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean, greens, butter }, offer, low), "but never more than two over the half");
-            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean }, new[] { lean, greens }, low), "nothing on offer for carbs: it waits");
-            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean }, offer, new Vitals()), "without the group stats, only the share");
+            Check.Equal(2, Consumables.DietFoodToBuy(2, 0, new ItemEffect[0], offer, low), "an empty half buys its share");
+            Check.Equal(1, Consumables.DietFoodToBuy(2, 2, new[] { lean, lean }, offer, low), "a full half of protein buys one for carbs");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, 3, new[] { lean, lean, pasta }, offer, low), "and then nothing: carbs are covered");
+            Check.Equal(1, Consumables.DietFoodToBuy(2, 3, new[] { lean, lean, greens }, offer, low), "still nothing for carbs: one more");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, 4, new[] { lean, lean, greens, butter }, offer, low), "but never more than two over the half");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, 2, new[] { lean, lean }, new[] { lean, greens }, low), "nothing on offer for carbs: it waits");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, 2, new[] { lean, lean }, offer, new Vitals()), "without the group stats, only the share");
+            var soup = new ItemEffect { Id = "Soup", Water = 0.5, Carbs = 0.3 };
+            Check.Equal(0, Consumables.DietFoodToBuy(2, 2, new[] { lean, lean, soup }, offer, low), "a mixed drink that helps carbs covers them, though it counts as a drink");
 
             Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Carbs = 0.2, Protein = 0.1, Health = 0.05 }), "iSurvival's food is still a meal");
             Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Water = 0.3, Health = 0.05 }), "and its water");

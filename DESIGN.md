@@ -1261,7 +1261,7 @@ The user does all in-game testing. These gates run instead:
    the live reading, the assignment's AirPercent field, the air request and report, the model notes, the air wanted
    by damage level) (2026-12-09: 2103 checks), and mod compatibility (spawn models, kit kinds and tool tiers by
    definition, common and bulk ores, treats, kitchens and beds, other crews and refusals, the NEEDS list, iSurvival's
-   needs, drinks, diet meals and beds, the Water Mod's depth, buying food by group) (2026-12-10: 2217 checks).
+   needs, drinks, diet meals and beds, the Water Mod's depth, buying food by group) (2026-12-10: 2218 checks).
 4. SE Offline `bot-model Mercenary Data/Bots_HiredHands.sbc Default_Astronaut NPC_Astronaut_Female --mod .`
    (2026-11-21: all ok).
 5. The plugin build (Pulsar and Magnetar, net48 and net10.0) and SE Offline `bt-check HiredHandsCrew --plugin ...`

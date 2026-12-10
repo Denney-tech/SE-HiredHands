@@ -192,16 +192,17 @@ namespace HiredHands.Core
 
 		/// <summary>
 		/// How many foods to buy for iSurvival's groups (user, 2026-12-10): what the kit's share lacks; with the share
-		/// full, one more when nothing <paramref name="held"/> adds to the lowest group and something on offer does, up
-		/// to <see cref="ExtraDietFood"/> over the share. <paramref name="held"/>: the foods the kit holds, one entry each.
+		/// full, one more when nothing <paramref name="carried"/> adds to the lowest group and something on offer does,
+		/// up to <see cref="ExtraDietFood"/> over the share. <paramref name="held"/>: how many foods count toward the
+		/// share; <paramref name="carried"/>: everything carried that feeds a group, including what counts as a drink.
 		/// </summary>
-		public static int DietFoodToBuy(int share, IList<ItemEffect> held, IEnumerable<ItemEffect> offered, Vitals v)
+		public static int DietFoodToBuy(int share, int held, IEnumerable<ItemEffect> carried, IEnumerable<ItemEffect> offered, Vitals v)
 		{
-			if (held.Count < share)
-				return share - held.Count;
-			if (v == null || v.Diet < 0 || held.Count >= share + ExtraDietFood)
+			if (held < share)
+				return share - held;
+			if (v == null || v.Diet < 0 || held >= share + ExtraDietFood)
 				return 0;
-			foreach (var i in held)
+			foreach (var i in carried)
 			{
 				if (i != null && Lowest(i, v) > 0)
 					return 0;
