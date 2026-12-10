@@ -177,7 +177,9 @@ public static class PurseWatch
     /// meals), each against its own share of the kit (half each, the odd one a drink), so one kind can't fill it however
     /// the purchases fall. An item that does both (water and food groups) is on both lists, and one in the pack counts
     /// for the half that lacks more. A half the home stores can supply is fetched, not bought: for food, one that adds
-    /// to its lowest group.
+    /// to its lowest group. iSurvival food (user, 2026-12-10): the lowest group first, then the next best
+    /// (<see cref="Consumables.DietShopping"/>); with the half full, a food for the lowest group when nothing held adds to
+    /// it, up to <see cref="Consumables.ExtraDietFood"/> over (<see cref="Consumables.DietFoodToBuy"/>).
     /// </summary>
     private static void ModMealWants(List<(List<MyDefinitionId>, int, long)> wants, Assignment a, MyCharacter body, MyInventory pack,
         List<MyInventory> stores, int wanted, bool thirst, bool diet, bool food, long purse)
@@ -191,33 +193,54 @@ public static class PurseWatch
         int forFoods = foods.Count == 0 ? 0 : wanted - forDrinks;
         var drinkSet = new HashSet<MyDefinitionId>(drinks);
         var foodSet = new HashSet<MyDefinitionId>(foods);
-        int drinkLack = forDrinks, foodLack = forFoods, shared = 0;
+        int drinkLack = forDrinks;
+        var heldFood = new List<ItemEffect>(); // one entry per food the kit holds
+        var shared = new List<ItemEffect>();
         foreach (var item in pack.GetItems())
         {
             var id = item.Content.GetId();
             int n = Math.Max(0, item.Amount.ToIntSafe());
             bool d = drinkSet.Contains(id), f = foodSet.Contains(id);
-            if (d && f)
-                shared += n;
-            else if (d)
-                drinkLack -= n;
-            else if (f)
-                foodLack -= n;
+            var effect = f ? HiredHandsCrewActions.EffectOf(id) : null;
+            for (int k = 0; k < n; k++)
+            {
+                if (d && f)
+                    shared.Add(effect);
+                else if (d)
+                    drinkLack--;
+                else if (f)
+                    heldFood.Add(effect);
+            }
         }
 
-        for (; shared > 0 && (drinkLack > 0 || foodLack > 0); shared--)
+        foreach (var e in shared)
         {
-            if (foodLack >= drinkLack)
-                foodLack--;
-            else
+            // Counted for the half that lacks more; the rest as food, so the extra stays bounded.
+            if (drinkLack > forFoods - heldFood.Count)
                 drinkLack--;
+            else
+                heldFood.Add(e);
         }
 
         if (drinkLack > 0 && !stores.Any(s => Held(s, drinks, null) > 0))
             wants.Add((drinks, drinkLack, purse));
         Func<MyDefinitionId, bool> fills = id => !diet || v.Diet < 0 || Consumables.Lowest(HiredHandsCrewActions.EffectOf(id), v) > 0;
-        if (foodLack > 0 && !stores.Any(s => Held(s, foods, fills) > 0))
-            wants.Add((foods, foodLack, purse));
+        if (foods.Count == 0 || stores.Any(s => Held(s, foods, fills) > 0))
+            return;
+        if (!diet)
+        {
+            if (forFoods > heldFood.Count)
+                wants.Add((foods, forFoods - heldFood.Count, purse));
+            return;
+        }
+
+        int buy = Consumables.DietFoodToBuy(forFoods, heldFood, foods.Select(HiredHandsCrewActions.EffectOf), v);
+        if (buy <= 0)
+            return;
+        // Over the half: only what adds to the lowest group.
+        var candidates = heldFood.Count >= forFoods ? foods.Where(fills).ToList() : foods;
+        if (candidates.Count > 0)
+            wants.Add((candidates, buy, purse));
     }
 
     /// <summary>How many items an inventory holds that are in <paramref name="ids"/> (and pass <paramref name="also"/>).</summary>
@@ -245,20 +268,18 @@ public static class PurseWatch
 
     /// <summary>iSurvival's meals for its kit: food and drink by its definition (<see cref="ItemEffect.IsFood"/>, what
     /// crew fetch and eat as meals, so not a medkit with a sip of water), nothing that hurts and no treat. Drinks, the
-    /// most water first, or food, what adds most to its lowest group first (<see cref="Consumables.Lowest"/>), then the
-    /// most in all. An item that does both is on both lists.</summary>
+    /// most water first, or food by <see cref="Consumables.DietShopping"/> (its lowest group first, then the next best).
+    /// An item that does both is on both lists.</summary>
     private static List<MyDefinitionId> ModMeals(bool drinks, Vitals v, string treats)
     {
         var all = Sandbox.Definitions.MyDefinitionManager.Static.GetAllDefinitions()
             .OfType<Sandbox.Definitions.MyConsumableItemDefinition>()
             .Select(d => (d.Id, Effect: HiredHandsCrewActions.EffectOf(d.Id)))
             .Where(x => x.Effect != null && x.Effect.IsFood && !x.Effect.Hurts && !Morale.IsTreat(x.Id.SubtypeName, treats));
-        return (drinks
-                ? all.Where(x => x.Effect.Water > 0).OrderByDescending(x => x.Effect.Water)
-                : all.Where(x => x.Effect.Diet > 0).OrderByDescending(x => v.Diet >= 0 ? Consumables.Lowest(x.Effect, v) : 0)
-                    .ThenByDescending(x => x.Effect.Diet))
-            .Select(x => x.Id)
-            .ToList();
+        if (drinks)
+            return all.Where(x => x.Effect.Water > 0).OrderByDescending(x => x.Effect.Water).Select(x => x.Id).ToList();
+        var ids = all.ToDictionary(x => x.Effect, x => x.Id);
+        return Consumables.DietShopping(ids.Keys, v).Select(e => ids[e]).ToList();
     }
 
     /// <summary>What it may spend: its published balance, less the receipts the mod hasn't acknowledged yet

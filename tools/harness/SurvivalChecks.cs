@@ -320,6 +320,26 @@ namespace HiredHands.Harness
             v.Stomach = SurvivalRules.StomachFull;
             Check.That(Consumables.DietMeal(new[] { jerky }, v) == null, "nothing into a full stomach");
 
+            // Buying for the kit (user, 2026-12-10): the lowest group first, then the next best, and up to two extra
+            // when nothing held helps the lowest group.
+            var low = new Vitals { Carbs = 0.1, Protein = 0.6, Vitamins = 0.3, Fats = 0.8 };
+            var pasta = new ItemEffect { Id = "Pasta", Carbs = 0.3 };
+            var greens = new ItemEffect { Id = "Greens", Vitamins = 0.3 };
+            var butter = new ItemEffect { Id = "Butter", Fats = 0.3 };
+            var slop = new ItemEffect { Id = "Slop", Carbs = 0.5, Health = -0.2 };
+            var shop = Consumables.DietShopping(new[] { lean, butter, greens, pasta, slop, sip }, low).Select(i => i.Id).ToList();
+            Check.Equal("Pasta,Greens,Lean,Butter", string.Join(",", shop), "carbs first, then vitamins, protein and fats; nothing that hurts or feeds no group");
+            Check.Equal("Greens,Lean", string.Join(",", Consumables.DietShopping(new[] { lean, greens }, low).Select(i => i.Id)),
+                "nothing for carbs on offer: the next best group");
+            var offer = new[] { pasta, lean };
+            Check.Equal(2, Consumables.DietFoodToBuy(2, new ItemEffect[0], offer, low), "an empty half buys its share");
+            Check.Equal(1, Consumables.DietFoodToBuy(2, new[] { lean, lean }, offer, low), "a full half of protein buys one for carbs");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean, pasta }, offer, low), "and then nothing: carbs are covered");
+            Check.Equal(1, Consumables.DietFoodToBuy(2, new[] { lean, lean, greens }, offer, low), "still nothing for carbs: one more");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean, greens, butter }, offer, low), "but never more than two over the half");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean }, new[] { lean, greens }, low), "nothing on offer for carbs: it waits");
+            Check.Equal(0, Consumables.DietFoodToBuy(2, new[] { lean, lean }, offer, new Vitals()), "without the group stats, only the share");
+
             Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Carbs = 0.2, Protein = 0.1, Health = 0.05 }), "iSurvival's food is still a meal");
             Check.Equal(KitItem.Meal, KitKinds.Of(new ItemEffect { Water = 0.3, Health = 0.05 }), "and its water");
             var modBody = new SuitTraits { HasWater = true, HasDiet = true };
