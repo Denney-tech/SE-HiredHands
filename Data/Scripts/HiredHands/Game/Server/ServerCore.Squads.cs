@@ -316,6 +316,7 @@ namespace HiredHands.Game.Server
 			if (ch == null)
 				return "The game would not spawn " + r.Name + " (bot limit reached). Details are in SpaceEngineers.log.";
 
+			CheckModel(r, ch, model);
 			long botIdentity = IdentityOf(ch);
 			long placeholder = r.IdentityId;
 			r.State = CrewState.Deployed;
@@ -328,6 +329,7 @@ namespace HiredHands.Game.Server
 			RememberCrewIdentity(botIdentity);
 			Grace(r);
 			Track(ch);
+			BackWithAir(r, kit.CustomName);
 			ApplyColor(r, faction);
 			Dress(r, ch);
 			string missing = BotFactory.Equip(ch, r.Role, tier);

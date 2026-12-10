@@ -273,9 +273,10 @@ public partial class HiredHandsCrewActions
     /// <summary>
     /// With nowhere with air to go, a crew member without a helmet shuts the open doors that let its room's air out
     /// (user, 2026-12-07): by a button whose own action closes the door, else the door itself, within reach
-    /// (<see cref="DoorControls"/>). A vent can then fill the room again. Says "sealing" (detail: the door).
+    /// (<see cref="DoorControls"/>). A vent can then fill the room again. Says "sealing" (detail: the door). False when
+    /// there was no door to shut.
     /// </summary>
-    private void SealRoom(Assignment a, MyCharacter character)
+    private bool SealRoom(Assignment a, MyCharacter character)
     {
         var at = character.PositionComp.WorldAABB.Center;
         var box = new BoundingBoxD(at - 0.5, at + 0.5);
@@ -291,9 +292,11 @@ public partial class HiredHandsCrewActions
                     continue;
                 Common.Logger.Info($"Crew {a.CrewId} is short of air and shuts {door.DisplayNameText}");
                 ModLink.SendEvent(a.IdentityId, SurvivalRules.SealingEvent, door.DisplayNameText);
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 
     /// <summary>Whether a teleport spot leaves a breathing crew member without air (the stuck and left-behind moves

@@ -14,6 +14,7 @@ namespace HiredHands.Core
 		private int m_nextHello;
 
 		private int m_pluginRemovalRange;
+		private bool m_picksModels;
 
 		public PluginHandshake()
 		{
@@ -29,6 +30,12 @@ namespace HiredHands.Core
 		public int BotRemovalRangeMeters
 		{
 			get { return Ready && m_pluginRemovalRange > 0 ? BotRemoval.Clamp(m_pluginRemovalRange) : BotRemoval.GameRangeMeters; }
+		}
+
+		/// <summary>Whether the plugin picks the model for bots of another mod's definition (its SpawnModel answer).</summary>
+		public bool PicksModels
+		{
+			get { return Ready && m_picksModels; }
 		}
 
 		public bool Ready
@@ -50,10 +57,11 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>Records an answer. True when this answer made the plugin usable, so the caller republishes everything.</summary>
-		public bool OnAck(int protocolVersion, string pluginVersion, int botRemovalRangeMeters = 0)
+		public bool OnAck(int protocolVersion, string pluginVersion, int botRemovalRangeMeters = 0, bool picksModels = false)
 		{
 			bool wasReady = Ready;
 			m_pluginRemovalRange = botRemovalRangeMeters;
+			m_picksModels = picksModels;
 			AnsweredProtocol = protocolVersion;
 			PluginVersion = pluginVersion ?? string.Empty;
 			Status = protocolVersion == PluginProtocol.Version ? PluginStatus.Ready : PluginStatus.Mismatch;

@@ -19,6 +19,10 @@ namespace HiredHands.Game.Server
 	/// keeps its full object builder and re-initialises the definition with a one-entry BotModels just for the spawn
 	/// call, then restores it. Spawning is synchronous on the update thread, so nothing else sees the swap. Each bot
 	/// subtype is looked up once, the first time a tier uses it.</para>
+	/// <para>Another mod's definition (a tier's BotSubtype may name one) has no builder here, so the server plugin picks
+	/// its model instead when it can (<see cref="PluginPicks"/>, mod compatibility 2026-12-09): the factory names the model
+	/// just before the spawn call and clears it after (<see cref="PickModel"/>). Without that plugin such a bot wears
+	/// whatever its definition rolls.</para>
 	/// <para>A definition on the plugin's <see cref="CrewBehavior"/> can't spawn without the plugin (the game's bot factory
 	/// knows no such behaviour), so then its <see cref="VanillaSuffix"/> twin on the vanilla combat tree spawns.</para>
 	/// </summary>
@@ -29,6 +33,12 @@ namespace HiredHands.Game.Server
 		public const string CrewBehavior = "HiredHandsCrew";
 		public const string VanillaSuffix = "_Vanilla";
 		public const string MedkitSubtype = "Medkit";
+
+		/// <summary>Whether the server plugin picks models for other mods' definitions now.</summary>
+		public Func<bool> PluginPicks;
+
+		/// <summary>Tells the plugin the model of the next bot sampled from a definition (empty: clear).</summary>
+		public Action<string, string> PickModel;
 
 		private readonly Dictionary<string, BotKind> m_kinds = new Dictionary<string, BotKind>();
 		private VRage.Game.MyObjectBuilder_Checkpoint.ModItem m_modItem;
@@ -148,10 +158,12 @@ namespace HiredHands.Game.Server
 			}
 		}
 
-		/// <summary>Whether a picked model can be applied to bots of this subtype (it is this mod's own definition).</summary>
+		/// <summary>Whether a picked model can be applied to bots of this subtype: this mod's own definition, or another
+		/// mod's while the plugin picks models.</summary>
 		public bool CanChooseModel(string botSubtype)
 		{
-			return Kind(botSubtype).Builder != null;
+			var kind = Kind(botSubtype);
+			return kind.Builder != null || (kind.Definition != null && Picks());
 		}
 
 		/// <summary>Spawns a bot of <paramref name="botSubtype"/> (its vanilla twin without the plugin) into the faction
@@ -166,13 +178,18 @@ namespace HiredHands.Game.Server
 				kind = Kind(botSubtype + VanillaSuffix);
 			if (kind.Definition == null || !MyAPIGateway.Session.TryGetComponentByInterfaceType(out spawner) || spawner == null)
 				return 0;
-			bool swapped = false;
+			bool swapped = false, picked = false;
 			model = Looks.ForSpawn(model);
 			if (kind.Builder != null && !string.IsNullOrEmpty(model) && IsHumanoidModel(model))
 			{
 				kind.Builder.BotModels = new[] { new MyObjectBuilder_AgentDefinition.BotModelEntry { Name = model, Weight = 1f } };
 				kind.Definition.Init(kind.Builder, kind.Definition.Context);
 				swapped = true;
+			}
+			else if (kind.Builder == null && !string.IsNullOrEmpty(model) && IsHumanoidModel(model) && Picks())
+			{
+				PickModel(kind.Id.SubtypeName, model);
+				picked = true;
 			}
 
 			try
@@ -186,6 +203,9 @@ namespace HiredHands.Game.Server
 					kind.Builder.BotModels = kind.OriginalModels;
 					kind.Definition.Init(kind.Builder, kind.Definition.Context);
 				}
+
+				if (picked)
+					PickModel(kind.Id.SubtypeName, string.Empty);
 			}
 		}
 
@@ -207,6 +227,11 @@ namespace HiredHands.Game.Server
 			}
 
 			return null;
+		}
+
+		private bool Picks()
+		{
+			return PluginPicks != null && PickModel != null && PluginPicks();
 		}
 
 		private BotKind Kind(string subtype)

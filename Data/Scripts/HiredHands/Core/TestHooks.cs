@@ -7,7 +7,8 @@ namespace HiredHands.Core
 	/// when Settings.xml has <c>ScenarioHooks</c> on. Mod messages never leave the process, so no client can send
 	/// them. They reach the same code as a hire and a player's request: "hire" adds a crew member as a paid contract
 	/// would, "request" handles a <see cref="Request"/> as if that identity's player had sent it, "newday" starts the next
-	/// routine day at once (the payday; Phase 15).
+	/// routine day at once (the payday; Phase 15), "tier-bot" makes one tier spawn from another bot definition (another
+	/// mod's, for the mod compatibility scenarios).
 	/// </summary>
 	public static class TestHooks
 	{
@@ -18,6 +19,8 @@ namespace HiredHands.Core
 		public const string RequestTag = "request";
 
 		public const string NewDayTag = "newday";
+
+		public const string TierBotTag = "tier-bot";
 
 		public static string Hire(long hirerIdentity, CrewRole role, int tier, string name)
 		{
@@ -40,6 +43,15 @@ namespace HiredHands.Core
 			return sb.ToString();
 		}
 
+		/// <summary>The role's tier <paramref name="tier"/> spawns from bot definition HumanoidBot/<paramref name="botSubtype"/>
+		/// from now on (the running settings only; the file is untouched).</summary>
+		public static string TierBot(CrewRole role, int tier, string botSubtype)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(TierBotTag).Add((int)role).Add(tier).Add(botSubtype);
+			return sb.ToString();
+		}
+
 		/// <summary>The fields of a hook message, or null when it isn't one.</summary>
 		public static string[] Parse(object payload)
 		{
@@ -49,7 +61,7 @@ namespace HiredHands.Core
 			var rows = TextCodec.Parse(text);
 			if (rows.Count == 0 || rows[0].Length < 3)
 				return null;
-			return rows[0][0] == HireTag || rows[0][0] == RequestTag || rows[0][0] == NewDayTag ? rows[0] : null;
+			return rows[0][0] == HireTag || rows[0][0] == RequestTag || rows[0][0] == NewDayTag || rows[0][0] == TierBotTag ? rows[0] : null;
 		}
 	}
 }

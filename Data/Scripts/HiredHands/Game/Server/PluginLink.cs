@@ -80,6 +80,14 @@ namespace HiredHands.Game.Server
 				MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.DealAnswer(brokerIdentityId, yes, proposal));
 		}
 
+		/// <summary>The next bot spawned from another mod's bot definition <paramref name="botSubtype"/> wears
+		/// <paramref name="model"/> (empty: clear), when the plugin picks models (<see cref="PluginHandshake.PicksModels"/>).</summary>
+		public void PickModel(string botSubtype, string model)
+		{
+			if (m_handshake.PicksModels)
+				MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.SpawnModel(botSubtype, model));
+		}
+
 		/// <summary>Tells the plugin an identity Hired Hands used for crew (its ownership pass).</summary>
 		public void AddCrewIdentity(long identityId)
 		{
@@ -160,11 +168,12 @@ namespace HiredHands.Game.Server
 			switch (message.Kind)
 			{
 				case PluginMessageKind.Ack:
-					bool becameReady = m_handshake.OnAck(message.ProtocolVersion, message.PluginVersion, message.BotRemovalRangeMeters);
+					bool becameReady = m_handshake.OnAck(message.ProtocolVersion, message.PluginVersion, message.BotRemovalRangeMeters, message.PicksModels);
 					if (becameReady)
 					{
 						Log.Info("Server plugin found: version " + m_handshake.PluginVersion + ", protocol " + message.ProtocolVersion +
-							", bots removed beyond " + m_handshake.BotRemovalRangeMeters + " m.");
+							", bots removed beyond " + m_handshake.BotRemovalRangeMeters + " m" +
+								(m_handshake.PicksModels ? ", picks models for other mods' bot definitions." : "."));
 						foreach (var a in m_published.Values)
 							MyAPIGateway.Utilities.SendModMessage(PluginProtocol.ToPluginChannel, PluginProtocol.Assign(a));
 						foreach (long projectorId in m_weldOrders)

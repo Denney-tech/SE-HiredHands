@@ -80,6 +80,12 @@ namespace HiredHands.Core
 		[XmlArrayItem("Model")]
 		public List<string> SkinModels = new List<string>();
 
+		/// <summary>Character names whose radio lines are a woman's though their definition doesn't say so (another
+		/// mod's female model on its own animation controller, say). Usually empty: female controllers, model files and
+		/// names are recognised (<see cref="Looks.GenderOf(string, string, string, string, ICollection{string})"/>).</summary>
+		[XmlArrayItem("Model")]
+		public List<string> FemaleModels = new List<string>();
+
 		/// <summary>The roles and their tiers. Empty until <see cref="Validate"/> fills in the defaults, because the
 		/// serializer adds to a list it finds filled.</summary>
 		[XmlArrayItem("Role")]
@@ -123,6 +129,7 @@ namespace HiredHands.Core
 			RedeployRangeMeters = Range("RedeployRangeMeters", RedeployRangeMeters, MinRedeployRangeMeters, BotRemoval.MaxRangeMeters, d.RedeployRangeMeters, warnings);
 			ChatMessageSet = (ChatMessageSet ?? string.Empty).Trim();
 			SkinModels = Names(SkinModels);
+			FemaleModels = Names(FemaleModels ?? new List<string>());
 			if (SkinModels.Count == 0)
 				SkinModels = Looks.DefaultSkinModels();
 			ValidateRoles(warnings);

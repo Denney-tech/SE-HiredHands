@@ -93,6 +93,10 @@
         <Line Event="sealing" Text="Closing the {0}. We're losing air." />
         <Line Event="staying-aboard" Text="No helmet for out there. I'll wait at the {0}." />
         <Line Event="staying-aboard" Text="I'd choke out there. Holding at the {0}." />
+        <Line Event="no-air-standby" Text="There's no air anywhere I can reach. Pulling out until there is." />
+        <Line Event="no-air-standby" Text="Can't breathe and nowhere to go. I'm out until you've got air for me." />
+        <Line Event="back-with-air" Text="Air's back. Reporting in at the {0}." />
+        <Line Event="back-with-air" Text="Breathing again. Back on duty at the {0}." />
         <Line Event="low-hydrogen" Text="Hydrogen at {0}. Jetpack will be dry soon." />
         <Line Event="low-hydrogen" Text="Tank's nearly out of hydrogen." />
         <Line Event="irradiated" Text="Radiation at {0}. I need to get out of this." />

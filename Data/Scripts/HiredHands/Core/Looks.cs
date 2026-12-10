@@ -110,16 +110,28 @@ namespace HiredHands.Core
 		}
 
 		/// <summary>
-		/// The gender a model's radio lines use: its definition's, except that a model on the female animation
-		/// controller whose definition leaves Gender at the game's default ("Male") is Female. Female character variety
-		/// sets no Gender, so the game reads its women as men.
+		/// The gender a model's radio lines use: its definition's, except that a model whose definition leaves Gender at
+		/// the game's default ("Male") is Female when it sits on a female animation controller, its model file or its
+		/// name says female, or Settings' FemaleModels lists it. Female character variety sets no Gender, so the game
+		/// reads its women as men; other mods' women may use their own controllers (mod compatibility, 2026-12-09).
 		/// </summary>
 		public static string GenderOf(string gender, string animationController)
 		{
+			return GenderOf(gender, animationController, null, null, null);
+		}
+
+		public static string GenderOf(string gender, string animationController, string modelPath, string name, ICollection<string> femaleModels)
+		{
 			bool unset = string.IsNullOrEmpty(gender) || gender == "Male";
-			if (unset && animationController != null && animationController.IndexOf("Female", StringComparison.OrdinalIgnoreCase) >= 0)
+			if (unset && (SaysFemale(animationController) || SaysFemale(modelPath) || SaysFemale(name) ||
+				(femaleModels != null && !string.IsNullOrEmpty(name) && femaleModels.Contains(name))))
 				return "Female";
 			return gender ?? string.Empty;
+		}
+
+		private static bool SaysFemale(string text)
+		{
+			return text != null && text.IndexOf("Female", StringComparison.OrdinalIgnoreCase) >= 0;
 		}
 
 		private static bool IsNone(string skin)

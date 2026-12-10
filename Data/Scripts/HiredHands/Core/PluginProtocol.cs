@@ -37,6 +37,7 @@ namespace HiredHands.Core
 		private const string DealAnswerTag = "deal-answer";
 		private const string AirRequestTag = "air-request";
 		private const string AirTag = "air";
+		private const string SpawnModelTag = "spawn-model";
 
 		public static string Hello()
 		{
@@ -46,10 +47,23 @@ namespace HiredHands.Core
 		}
 
 		/// <param name="botRemovalRangeMeters">The plugin's distant-bot range (<see cref="BotRemoval"/>); appended field.</param>
-		public static string Ack(string pluginVersion, int botRemovalRangeMeters)
+		/// <param name="picksModels">Whether the plugin answers <see cref="SpawnModel"/> (its model patch is in);
+		/// appended field, so an older plugin reads as false.</param>
+		public static string Ack(string pluginVersion, int botRemovalRangeMeters, bool picksModels)
 		{
 			var sb = new StringBuilder();
-			TextCodec.Line(sb).Add(AckTag).Add(Version).Add(pluginVersion).Add(botRemovalRangeMeters);
+			TextCodec.Line(sb).Add(AckTag).Add(Version).Add(pluginVersion).Add(botRemovalRangeMeters).Add(picksModels);
+			return sb.ToString();
+		}
+
+		/// <summary>The next bot the game samples a model for from bot definition <paramref name="botSubtype"/> wears
+		/// <paramref name="model"/> (a character definition name); an empty model clears the pick. Sent just before the
+		/// spawn call and cleared after it, so it covers that one spawn (another mod's definition, whose model list the
+		/// mod can't change).</summary>
+		public static string SpawnModel(string botSubtype, string model)
+		{
+			var sb = new StringBuilder();
+			TextCodec.Line(sb).Add(SpawnModelTag).Add(botSubtype ?? string.Empty).Add(model ?? string.Empty);
 			return sb.ToString();
 		}
 
@@ -187,6 +201,14 @@ namespace HiredHands.Core
 					result.ProtocolVersion = TextCodec.ReadInt(row, 1);
 					result.PluginVersion = TextCodec.Field(row, 2);
 					result.BotRemovalRangeMeters = TextCodec.ReadInt(row, 3);
+					result.PicksModels = TextCodec.ReadBool(row, 4);
+					break;
+				case SpawnModelTag:
+					result.BotSubtype = TextCodec.Field(row, 1);
+					if (string.IsNullOrEmpty(result.BotSubtype))
+						return result;
+					result.Kind = PluginMessageKind.SpawnModel;
+					result.Model = TextCodec.Field(row, 2);
 					break;
 				case AssignTag:
 					var a = new Assignment

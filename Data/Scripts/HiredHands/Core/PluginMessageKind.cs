@@ -42,5 +42,8 @@ namespace HiredHands.Core
 
 		/// <summary>Plugin to mod: the answer to an AirRequest (<see cref="PluginMessage.Air"/>).</summary>
 		Air,
+
+		/// <summary>Mod to plugin: the next bot sampled from a bot definition wears this model (or clear the pick).</summary>
+		SpawnModel,
 	}
 }

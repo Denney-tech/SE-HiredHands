@@ -116,6 +116,9 @@ namespace HiredHands.Game.Server
 			m_ledger.Load(state);
 			m_memorial.Load(state);
 			m_bots.Init(m_settings, m_mod.ModItem);
+			ModelCatalog.FemaleModels = m_settings.FemaleModels;
+			m_bots.PluginPicks = () => m_plugin.Handshake.PicksModels;
+			m_bots.PickModel = m_plugin.PickModel;
 			m_offers.Start();
 			m_plugin.Start();
 			m_projections.Load(ReadWorldFile(ProjectionDesk.File));
@@ -189,6 +192,8 @@ namespace HiredHands.Game.Server
 					m_projections.OnPrompt(e, m_roster.FindByIdentity(e.IdentityId));
 				else if (e.EventName == PluginProtocol.EscortThreatEvent)
 					OnEscortThreat(e);
+				else if (e.EventName == SurvivalRules.NoAirStandbyEvent)
+					OnNoAirStandby(e);
 				else if (FieldRules.IsMarked(e.EventName))
 					OnFieldReport(e);
 				else
@@ -703,6 +708,7 @@ namespace HiredHands.Game.Server
 			if (ch == null)
 				return "The game would not spawn " + r.Name + " (bot limit reached, or this grid still has an NPC crew). Details are in SpaceEngineers.log.";
 
+			CheckModel(r, ch, model);
 			long botIdentity = IdentityOf(ch);
 			long placeholder = r.IdentityId;
 			r.State = CrewState.Deployed;
@@ -727,6 +733,7 @@ namespace HiredHands.Game.Server
 			if (placeholder != 0 && placeholder != botIdentity)
 				FactionOps.Kick(faction, placeholder);
 			m_airTold.Remove(r.Id);
+			BackWithAir(r, from.CustomName);
 			Log.Info(r.Name + " appeared at " + from.CustomName + " (" + (seatAtHelm ? "seated at the helm" : from == bed ? "bed" : from == medical ? "medical" : "post") + ") for their post " + post.CustomName + ".");
 			return null;
 		}

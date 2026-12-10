@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Runs the Hired Hands scenarios inside the real dedicated server (SE Offline-Server, Magnetar), with this mod and
-  the net48 server plugin loaded. Exit code: 0 all passed, 1..99 failed scenarios, 100 the run itself failed.
+  the net48 server plugin loaded. Exit code: 0 all passed, 1..99 failed scenarios, 100 a run itself failed.
+  Scenarios that need other Workshop mods run afterwards in passes of their own (mod compatibility).
 .EXAMPLE
   pwsh -File tools\scenarios\Run-Scenarios.ps1
   pwsh -File tools\scenarios\Run-Scenarios.ps1 -Only PluginHandshake -Keep
@@ -54,8 +55,54 @@ foreach ($id in '2028943594', '2198705862', '2189492499') {
 foreach ($id in '3596799956', '3349457616', '1643843099', '2874719190', '3537181437') {
     if (-not (Test-Path (Join-Path $workshop "$id\bp.sbc"))) { Write-Warning "Workshop blueprint $id is not downloaded (steam-workshop MCP workshop_download); the pilot scenarios will fail." }
 }
+# Mod compatibility (2026-12-09): scenarios that need other Workshop mods run in passes of their own, each in its own
+# server with only its mods added, so those mods can't change what the other scenarios test. In the main pass these
+# scenarios find their mods missing and pass with a note. Dependencies come first in each list.
+$compat = [ordered]@{
+    'OtherCrews' = @{ Mods = '758597413', '2336089504', '2596208372', '1521905890', '3842780236'
+                      Scenarios = 'OutsideDefinitionWearsPick', 'OtherCrewsAreCrewmates' }
+    'Content'    = @{ Mods = '3845997406', '3604417175'
+                      Scenarios = 'CrewUseModdedKits', 'ChefUsesConvertedKitchen' }
+    'Water'      = @{ Mods = '758597413', '2200451495'
+                      Scenarios = 'HelmetlessCrewKeepsOutOfWater' }
+    'ISurvival'  = @{ Mods = '3362875472'
+                      Scenarios = 'CrewLiveUnderISurvival' }
+}
+$compatNames = @($compat.Values | ForEach-Object { $_.Scenarios })
+
 # pwsh -File passes "-Only A,B" as one string, so split on commas too.
-foreach ($name in ($Only -split ',')) { if ($name.Trim()) { $runArgs += '--only', $name.Trim() } }
-if ($Keep) { $runArgs += '--keep' }
-& (Join-Path $tool 'bin\Release\SEOfflineServer.exe') @runArgs
-exit $LASTEXITCODE
+$only = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$server = Join-Path $tool 'bin\Release\SEOfflineServer.exe'
+$failed = 0
+$broken = $false
+function Invoke-Pass($label, $passArgs) {
+    Write-Host "== Scenario pass: $label"
+    & $server @passArgs
+    $code = $LASTEXITCODE
+    if ($code -ge 100) { $script:broken = $true } else { $script:failed += $code }
+}
+
+$mainOnly = @($only | Where-Object { $compatNames -notcontains $_ })
+if ($only.Count -eq 0 -or $mainOnly.Count -gt 0) {
+    $passArgs = $runArgs + @()
+    foreach ($name in $mainOnly) { $passArgs += '--only', $name }
+    if ($Keep) { $passArgs += '--keep' }
+    Invoke-Pass 'main' $passArgs
+}
+foreach ($pass in $compat.GetEnumerator()) {
+    $names = @($pass.Value.Scenarios | Where-Object { $only.Count -eq 0 -or $only -contains $_ })
+    if ($names.Count -eq 0) { continue }
+    $passArgs = $runArgs + @()
+    $missing = $false
+    foreach ($id in $pass.Value.Mods) {
+        $dir = Join-Path $workshop $id
+        if (Test-Path $dir) { $passArgs += '--mod', $dir }
+        else { Write-Warning "Workshop mod $id is not downloaded (steam-workshop MCP workshop_download); the $($pass.Key) pass is skipped."; $missing = $true }
+    }
+    if ($missing) { $failed += $names.Count; continue }
+    foreach ($name in $names) { $passArgs += '--only', $name }
+    if ($Keep) { $passArgs += '--keep' }
+    Invoke-Pass $pass.Key $passArgs
+}
+if ($broken) { exit 100 }
+exit ([Math]::Min($failed, 99))

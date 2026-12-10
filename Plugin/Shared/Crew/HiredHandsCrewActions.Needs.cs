@@ -19,6 +19,7 @@ using Sandbox.Game.GameSystems;
 using Sandbox.Game.GameSystems.Conveyors;
 using Sandbox.Game.World;
 using Sandbox.ModAPI;
+using Shared.Plugin;
 using SpaceEngineers.Game.AI;
 using SpaceEngineers.Game.EntityComponents.GameLogic;
 using VRage;
@@ -90,6 +91,10 @@ public partial class HiredHandsCrewActions
     private bool m_careAlone;
 
     private bool m_saidNowhere;
+
+    /// <summary>When this crew member last asked the mod to stand it down for want of air (it repeats after 30 s if the
+    /// mod hasn't).</summary>
+    private double m_askedAirStandby = double.MinValue;
 
     private double m_nextCareSearch;
 
@@ -609,8 +614,15 @@ public partial class HiredHandsCrewActions
                 }
 
                 var block = FindCare(a, character, need, step, level);
-                if (block == null && step == CareStep.Air)
-                    SealRoom(a, character); // nowhere with air to go: shut the doors that let this room's air out
+                if (block == null && step == CareStep.Air && !SealRoom(a, character) // nowhere with air to go: shut the doors that let this room's air out
+                    && level == NeedLevel.Critical && Now - m_askedAirStandby >= 30)
+                {
+                    // Nothing to shut either (user, 2026-12-09): the mod takes the body away until a spawn point has air.
+                    m_askedAirStandby = Now;
+                    Common.Logger.Info($"Crew {a.CrewId} has no air anywhere in reach and goes on standby");
+                    ModLink.SendEvent(a.IdentityId, SurvivalRules.NoAirStandbyEvent, string.Empty);
+                }
+
                 if (block == null)
                 {
                     m_noCareUntil[(need, step)] = Now + (need == Need.Air ? CareSearchSeconds : 30);

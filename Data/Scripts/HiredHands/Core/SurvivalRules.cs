@@ -30,6 +30,13 @@ namespace HiredHands.Core
 		/// where it waits).</summary>
 		public const string StayingAboardEvent = "staying-aboard";
 
+		/// <summary>Said when a helmetless crew member at critical air has nowhere with air to go and no door to shut: it
+		/// goes on standby, its body removed, until a spawn point has air (mod compatibility, user 2026-12-09).</summary>
+		public const string NoAirStandbyEvent = "no-air-standby";
+
+		/// <summary>Said when a crew member that went on standby for want of air comes back (detail: where).</summary>
+		public const string BackWithAirEvent = "back-with-air";
+
 		/// <summary>Energy and gas at a block are topped up to this; a medical room heals to <see cref="CareRules.HealedAt"/>.</summary>
 		public const double FullAt = 0.99;
 
